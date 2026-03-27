@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.5.0] - REQ-007 Physical Reality Anchoring
+### Added
+- Implemented real-world physical metric units (cm/m) across the Frustum projection logic, effectively eliminating all edge-stretching and rectilinear distortion.
+- Replaced arbitrary Frustum controls with `Monitor Width (cm)` and `Viewer Distance (cm)` which automatically anchor the virtual window to the physical one.
+- Built a dynamic `applyModelSize` auto-scaling module. It automatically scales imports (like a house or a shoe) to exact metric equivalents. 
+- Created an `Auto-Fit Camera` mechanic that ensures loaded items perfectly fill exactly 50% of the screen by adjusting the `Camera Center Y` and base distances dynamically.
+- Empty scene is now the start default to prevent abrupt pop-in prior to selection.
+
 ## [1.4.0] - REQ-006 Advanced Lighting & Default Profile Fixes
 ### Added
 - Integrated `RoomEnvironment` simulated HDRI for physically accurate PBR lighting.
@@ -43,6 +51,17 @@ All notable changes to this project will be documented in this file.
 - PiP (picture-in-picture) overlay showing annotated camera feed with bounding box, keypoints, and eye center crosshair
 - Live JSON tracking data display panel
 - lil-gui controls panel with adjustable offset X/Y, sensitivity X/Y/Z, smoothing, base distance, and neutral position reset
+## References / Documentation
+
+### Inspiration & Research
+- [icurtis1/off-axis-sneaker](https://github.com/icurtis1/off-axis-sneaker) - Web-based off-axis parallax viewer using MediaPipe Face Mesh + Three.js (React/TypeScript)
+- [ethanproia/perspective-tracking](https://github.com/ethanproia/perspective-tracking) - Unity HDRP true off-axis frustum projection using Kinect V2 depth sensing
+- Johnny Chung Lee, "Head Tracking for Desktop VR Displays using the Wii Remote" (2007) - [Project Page](http://johnnylee.net/projects/wii/) - The foundational research for head-coupled perspective / "window into a world" illusion
+
+### ComfyUI Ecosystem
+- [ComfyUI Technical Documentation](https://docs.comfy.org/custom-nodes/overview)
+- [ComfyUI Main Repository](https://github.com/comfyanonymous/ComfyUI)
+- [ComfyUI Frontend Repository](https://github.com/Comfy-Org/ComfyUI_frontend)
 - Fullscreen enter/exit toggle button
 - Dark theme with glassmorphism UI elements
 - Hot reload support via uvicorn --reload (both Python and static files)

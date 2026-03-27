@@ -47,3 +47,21 @@
 1. Support dropdown toggle between "Point Light" setup and "Skylight HDR" (environment logic).
 2. Generate synthetic HDR RoomEnvironment for physically accurate PBR lighting.
 3. Automatically show/hide relevant light settings in GUI depending on the light type selected.
+
+## REQ-007: Physical Reality Anchoring & Scaling (2026-03-27)
+**Branch**: main
+
+1. Calculate and apply model scale using exact real-world dimensions (e.g., 0.1m default).
+2. Connect mathematical tracking frustum seamlessly to physical monitor dimensions (cm) and viewer distance.
+3. Replace arbitrary UI sliders with millimeter-precise reality parameters (e.g., 55.5cm width).
+4. Auto-fit camera logic dynamically to encapsulate loaded models natively within a 50% vertical envelope.
+5. Set the default initial scene load state to an empty room to prevent arbitrary scaling popping.
+
+## Backlog
+1. Integration mapping AI-generated pipelines (e.g., Diffusers) to the 3D scene for dynamic loading and generation.
+2. Potential implementation of native ComfyUI Custom Nodes integrating this viewer space logic directly into the UI workflow.
+
+## References
+- [ComfyUI Technical Documentation](https://docs.comfy.org/custom-nodes/overview)
+- [ComfyUI Main Repository](https://github.com/comfyanonymous/ComfyUI)
+- [ComfyUI Frontend Repository](https://github.com/Comfy-Org/ComfyUI_frontend)

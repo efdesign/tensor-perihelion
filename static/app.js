@@ -8,7 +8,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 // Config (exposed to lil-gui)
 // ---------------------------------------------------------------------------
 const cfg = {
-  scene:        "default",
+  scene:        "none",
   projMode:     "frustum",
 
   lightType:    "hdr",
@@ -27,7 +27,7 @@ const cfg = {
   offsetX:      0,
   offsetY:      0,
   offsetZ:      0,
-  modelSizeMeters: 5.0,
+  modelSizeMeters: 0.1,
   autoFitCamera: true,
   cameraCenterY: 2.5,
   sensX:        6,
@@ -36,9 +36,10 @@ const cfg = {
   smoothing:    0.12,
   baseDist:     5,
 
-  frustumScreenWidth: 10,
-  frustumScreenHeight: 10,
-  frustumOffsetZ:     5,
+  monitorWidthCm:     55.5,
+  viewerDistCm:       50,
+  frustumScreenWidth: 0.60,
+  frustumScreenHeight:0.33,
 
   showPip:      true,
   showJson:     true,
@@ -306,13 +307,9 @@ function onResize() {
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
 
-  if (aspect >= 1) {
-    cfg.frustumScreenWidth = 10 * aspect;
-    cfg.frustumScreenHeight = 10;
-  } else {
-    cfg.frustumScreenWidth = 10;
-    cfg.frustumScreenHeight = 10 / aspect;
-  }
+  const widthM = cfg.monitorWidthCm / 100;
+  cfg.frustumScreenWidth = widthM;
+  cfg.frustumScreenHeight = widthM / aspect;
 }
 window.addEventListener("resize", onResize);
 onResize();
@@ -323,7 +320,8 @@ onResize();
 const gui = new lil.GUI({ title: "Controls" });
 
 let baseDistCtrl = null;
-let frustumOffsetZCtrl = null;
+let monitorWidthCtrl = null;
+let viewerDistCtrl = null;
 let cameraCenterYCtrl = null;
 
 function applyModelSize() {
@@ -344,11 +342,10 @@ function applyModelSize() {
   if (cfg.autoFitCamera) {
     const idealDist = cfg.modelSizeMeters * 2.5; 
     cfg.baseDist = idealDist;
-    cfg.frustumOffsetZ = idealDist;
     cfg.cameraCenterY = cfg.modelSizeMeters / 2;
+    // We intentionally don't auto-fit Frustum settings because them being strictly tied to the physical monitor is the only way to avoid stretching.
     
     if (baseDistCtrl) baseDistCtrl.updateDisplay();
-    if (frustumOffsetZCtrl) frustumOffsetZCtrl.updateDisplay();
     if (cameraCenterYCtrl) cameraCenterYCtrl.updateDisplay();
   }
 }
@@ -399,11 +396,11 @@ let sceneController = null;
 const projController = gui.add(cfg, "projMode", ["parallax", "frustum"]).name("Projection Mode");
 
 const fScene = gui.addFolder("Scene");
-sceneController = fScene.add(cfg, "scene", ["default"]).name("Select Scene").onChange(val => {
+sceneController = fScene.add(cfg, "scene", ["none", "default"]).name("Select Scene").onChange(val => {
   loadScene(val);
 });
 fScene.add(cfg, "useMaterials").name("Use Materials").onChange(() => {
-  if(cfg.scene !== "default") loadScene(cfg.scene);
+  if (cfg.scene !== "default" && cfg.scene !== "none") loadScene(cfg.scene);
 });
 fScene.add(cfg, "showFloor").name("Generate Floor").onChange(val => {
   customFloor.visible = val;
@@ -468,7 +465,7 @@ async function fetchScenes() {
   try {
     const res = await fetch("/api/scenes");
     scenesList = await res.json();
-    const options = ["default", ...scenesList.map(s => s.id)];
+    const options = ["none", "default", ...scenesList.map(s => s.id)];
     sceneController = sceneController.options(options);
   } catch(e) {
     console.warn("Failed to fetch scenes", e);
@@ -493,7 +490,7 @@ function loadScene(sceneId) {
     currentLoadedScene = null;
   }
 
-  if (isDefault) {
+  if (sceneId === "none" || isDefault) {
     pendingNeutralReset = true;
     return;
   }
@@ -586,14 +583,15 @@ addReset(fParallax.add(cfg, "sensY", 0.5, 15, 0.5).name("Sens Y"), 4);
 addReset(fParallax.add(cfg, "sensZ", 0.5, 10, 0.5).name("Sens Z"), 3);
 baseDistCtrl = addReset(fParallax.add(cfg, "baseDist", 0.1, 50, 0.1).name("Base Distance"), 5);
 
-const fFrustum = gui.addFolder("Frustum Settings");
-frustumOffsetZCtrl = addReset(fFrustum.add(cfg, "frustumOffsetZ", 0.1, 50, 0.1).name("Offset Z"), 5);
-addReset(fFrustum.add(cfg, "frustumScreenWidth", 1, 35, 0.1).name("Screen Width").listen(), () => onResize());
-addReset(fFrustum.add(cfg, "frustumScreenHeight", 1, 35, 0.1).name("Screen Height").listen(), () => onResize());
+const fFrustum = gui.addFolder("Frustum Physical Setup");
+monitorWidthCtrl = addReset(fFrustum.add(cfg, "monitorWidthCm", 10, 200, 0.1).name("Monitor Width (cm)").onChange(onResize), 55.5);
+viewerDistCtrl = addReset(fFrustum.add(cfg, "viewerDistCm", 10, 200, 0.1).name("Viewer Dist (cm)"), 50);
 
 fFrustum.add({ globalReset: () => {
-  cfg.frustumOffsetZ = 5;
-  if(frustumOffsetZCtrl) frustumOffsetZCtrl.updateDisplay();
+  cfg.monitorWidthCm = 55.5;
+  cfg.viewerDistCm = 50;
+  if (monitorWidthCtrl) monitorWidthCtrl.updateDisplay();
+  if (viewerDistCtrl) viewerDistCtrl.updateDisplay();
   onResize();
 }}, 'globalReset').name('Global Reset');
 
@@ -653,7 +651,7 @@ function animate() {
       // Frustum Off-Axis Projection logic
       const targetX = dx * cfg.frustumScreenWidth; 
       const targetY = cfg.cameraCenterY - dy * cfg.frustumScreenHeight;
-      const targetZ = cfg.frustumOffsetZ * (neutralZ / faceRatio);
+      const targetZ = (cfg.viewerDistCm / 100) * (neutralZ / faceRatio);
 
       camX += (targetX - camX) * cfg.smoothing;
       camY += (targetY - camY) * cfg.smoothing;
