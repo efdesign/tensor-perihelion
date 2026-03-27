@@ -713,7 +713,11 @@ function updateProjMode(val) {
   if (val === "parallax") {
     fParallax.show();
     fFrustum.hide();
-    camera.projectionMatrix.makePerspective(50, innerWidth / innerHeight, 0.1, 100);
+    camera.fov = 50;
+    camera.aspect = innerWidth / innerHeight;
+    camera.near = 0.1;
+    camera.far = 100;
+    camera.updateProjectionMatrix();
   } else {
     fParallax.hide();
     fFrustum.show();
@@ -876,6 +880,7 @@ function animate() {
       const top    = (cfg.cameraCenterY + halfH - camY) * scale;
 
       camera.projectionMatrix.makePerspective(left, right, top, bottom, near, far);
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
   }
 
