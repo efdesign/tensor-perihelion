@@ -46,9 +46,9 @@ const cfg = {
   showJson:     true,
   useMaterials: true,
   showFloor:    true,
-  showMarker:   true,
+  showMarker:   false,
   showFog:      true,
-  trackerMode:  "detector",
+  trackerMode:  "mesh",
   enableClamp:  true,
   clampMinX:    -5,
   clampMaxX:     5,
@@ -712,6 +712,10 @@ const mouse = new THREE.Vector2();
 let isDraggingModel = false;
 let previousMouseX = 0;
 
+const selectionBox = new THREE.BoxHelper(worldGroup, 0x38bdf8); // Light blue
+selectionBox.visible = false;
+scene.add(selectionBox);
+
 canvas.addEventListener("mousedown", (e) => {
   if (!currentLoadedScene) return;
 
@@ -723,8 +727,12 @@ canvas.addEventListener("mousedown", (e) => {
 
   const intersects = raycaster.intersectObject(currentLoadedScene, true);
   if (intersects.length > 0) {
+    selectionBox.setFromObject(currentLoadedScene);
+    selectionBox.visible = true;
     isDraggingModel = true;
     previousMouseX = e.clientX;
+  } else {
+    selectionBox.visible = false;
   }
 });
 
@@ -749,6 +757,8 @@ const lookTarget = new THREE.Vector3(0, roomH / 2 - 0.5, -roomD / 4);
 
 function animate() {
   requestAnimationFrame(animate);
+
+  if (selectionBox.visible) selectionBox.update();
 
   // Apply world transformation
   worldGroup.position.set(cfg.scenePosX, cfg.scenePosY, cfg.scenePosZ);

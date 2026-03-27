@@ -62,7 +62,7 @@ _lock = threading.Lock()
 _latest: dict = {"detected": False, "frame": 0}
 _latest_preview: bytes = b""  # JPEG bytes of annotated frame
 _cam_active = False
-_tracker_mode = "detector"  # "detector" or "mesh"
+_tracker_mode = "mesh"  # "detector" or "mesh"
 
 PREVIEW_W, PREVIEW_H = 320, 240
 KP_COLORS = [

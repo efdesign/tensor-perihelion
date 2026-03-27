@@ -72,7 +72,9 @@
 
 ## REQ-010: Model Interactivity & Scale Limits (2026-03-27)
 1. Uncap spatial scalar restrictions to support microscopic (0.01) scene mapping, reducing arbitrary lower limits in user-facing controls (`Base Distance`, `Model Size`).
-2. Map physical Mouse events into a direct `Raycaster` injection intersecting specifically against loaded 3D models to allow natural Y-axis rotation by clicking and dragging directly on the viewport object.
+2. Map physical Mouse events into a direct `Raycaster` injection intersecting specifically against loaded 3D models.
+3. Automatically render a `THREE.BoxHelper` enclosing the 3D model when clicked, creating a tangible 'selected' state. Remove it when clicking empty space.
+4. Change default startup configurations to hide the Origin Marker and boot directly into `Face Mesh` tracking by default.
 
 ## Backlog
 1. Integration mapping AI-generated pipelines (e.g., Diffusers) to the 3D scene for dynamic loading and generation.

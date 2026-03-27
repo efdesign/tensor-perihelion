@@ -4,8 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [1.8.0] - REQ-010 Raycaster Interactivity & Scale Tuning
 ### Added
-- **Click-and-Drag Rotation**: Embedded a `THREE.Raycaster` interaction pipeline natively mapping mouse clicks against loaded 3D meshes, allowing direct Y-Axis rotation mapping when users drag across imported assets physically.
+- **Visual Selection State**: Embedded a `THREE.BoxHelper` connected to the native raycaster. Clicking a 3D model now draws a dynamic bounding box indicating active selection; clicking anywhere else natively dismisses it. 
+- **Click-and-Drag Rotation**: Embedded a `THREE.Raycaster` interaction pipeline natively mapping mouse clicks against loaded 3D meshes, allowing direct Y-Axis rotation mapping when users drag across imported assets physically while selected.
 - **Fractional Scale Precision**: Dropped internal and user-facing coordinate boundaries for Model Size and Base Distance thresholds, unlocking true microscopic positioning (down to 1cm scales `0.01`).
+- **Refined Defaults**: Server and Frontend now default to booting up the `Face Mesh` subsystem off-the-bat, prioritizing stability and jitter-free anchoring over raw setup speed. The Origin Marker helper is similarly set to hide by default.
 
 ## [1.7.0] - REQ-009 Absolute Local Asset Loading
 ### Added
