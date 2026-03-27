@@ -27,6 +27,9 @@ const cfg = {
   offsetX:      0,
   offsetY:      0,
   offsetZ:      0,
+  modelSizeMeters: 5.0,
+  autoFitCamera: true,
+  cameraCenterY: 2.5,
   sensX:        6,
   sensY:        4,
   sensZ:        3,
@@ -319,7 +322,38 @@ onResize();
 // ---------------------------------------------------------------------------
 const gui = new lil.GUI({ title: "Controls" });
 
-function addReset(controller, resetValue) {
+let baseDistCtrl = null;
+let frustumOffsetZCtrl = null;
+let cameraCenterYCtrl = null;
+
+function applyModelSize() {
+  if (!currentLoadedScene) return;
+
+  const object = currentLoadedScene;
+  const maxDim = object.userData.originalMaxDim || 10;
+  const size = object.userData.size;
+  const center = object.userData.center;
+  
+  const scale = cfg.modelSizeMeters / maxDim;
+  
+  object.scale.set(scale, scale, scale);
+  object.position.x = -center.x * scale;
+  object.position.y = -center.y * scale + (size.y * scale) / 2;
+  object.position.z = -center.z * scale;
+
+  if (cfg.autoFitCamera) {
+    const idealDist = cfg.modelSizeMeters * 2.5; 
+    cfg.baseDist = idealDist;
+    cfg.frustumOffsetZ = idealDist;
+    cfg.cameraCenterY = cfg.modelSizeMeters / 2;
+    
+    if (baseDistCtrl) baseDistCtrl.updateDisplay();
+    if (frustumOffsetZCtrl) frustumOffsetZCtrl.updateDisplay();
+    if (cameraCenterYCtrl) cameraCenterYCtrl.updateDisplay();
+  }
+}
+
+function addReset(controller, resetValueOrFn) {
   const btn = document.createElement('button');
   btn.innerHTML = '↺';
   btn.title = 'Reset to default';
@@ -336,7 +370,10 @@ function addReset(controller, resetValue) {
   btn.style.justifyContent = 'center';
   btn.onmouseover = () => btn.style.color = '#fff';
   btn.onmouseout = () => btn.style.color = '#888';
-  btn.onclick = () => controller.setValue(resetValue);
+  btn.onclick = () => {
+    if (typeof resetValueOrFn === 'function') resetValueOrFn();
+    else controller.setValue(resetValueOrFn);
+  };
   
   const nameEl = controller.domElement.querySelector('.name');
   if (nameEl) {
@@ -378,6 +415,9 @@ fScene.add(cfg, "showMarker").name("Show Origin Marker").onChange(val => {
 fScene.add(cfg, "showFog").name("Show Fog").onChange(val => {
   scene.fog.density = val ? 0.04 : 0;
 });
+fScene.add(cfg, "modelSizeMeters", 0.1, 100, 0.1).name("Model Size (m)").onChange(applyModelSize);
+fScene.add(cfg, "autoFitCamera").name("Auto-Fit Camera").onChange(val => { if(val) applyModelSize(); });
+cameraCenterYCtrl = addReset(fScene.add(cfg, "cameraCenterY", -10, 20, 0.1).name("Camera Center Y"), 1.0);
 addReset(fScene.add(cfg, "scenePosX", -20, 20, 0.1).name("Position X").listen(), 0);
 addReset(fScene.add(cfg, "scenePosY", -20, 20, 0.1).name("Position Y").listen(), 0);
 addReset(fScene.add(cfg, "scenePosZ", -20, 20, 0.1).name("Position Z").listen(), 0);
@@ -512,17 +552,9 @@ function loadScene(sceneId) {
 
 function setupLoadedScene(object) {
   const box = new THREE.Box3().setFromObject(object);
-  const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
-  
-  const maxDim = Math.max(size.x, size.y, size.z);
-  const targetSize = 10;
-  const scale = targetSize / maxDim;
-  
-  object.scale.set(scale, scale, scale);
-  object.position.x = -center.x * scale;
-  object.position.y = -center.y * scale + (size.y * scale) / 2;
-  object.position.z = -center.z * scale - roomD / 4;
+  object.userData.size = box.getSize(new THREE.Vector3());
+  object.userData.center = box.getCenter(new THREE.Vector3());
+  object.userData.originalMaxDim = Math.max(object.userData.size.x, object.userData.size.y, object.userData.size.z);
 
   object.traverse(child => {
     if(child.isMesh) {
@@ -534,6 +566,8 @@ function setupLoadedScene(object) {
   worldGroup.add(object);
   currentLoadedScene = object;
   statusEl.textContent = `Loaded ${cfg.scene}`;
+  
+  applyModelSize();
   
   // Schedule a neutral pose reset as soon as tracking mapping resumes
   pendingNeutralReset = true;
@@ -550,12 +584,18 @@ const fParallax = gui.addFolder("Parallax Settings");
 addReset(fParallax.add(cfg, "sensX", 0.5, 15, 0.5).name("Sens X"), 6);
 addReset(fParallax.add(cfg, "sensY", 0.5, 15, 0.5).name("Sens Y"), 4);
 addReset(fParallax.add(cfg, "sensZ", 0.5, 10, 0.5).name("Sens Z"), 3);
-addReset(fParallax.add(cfg, "baseDist", 2, 15, 0.5).name("Base Distance"), 5);
+baseDistCtrl = addReset(fParallax.add(cfg, "baseDist", 0.1, 50, 0.1).name("Base Distance"), 5);
 
 const fFrustum = gui.addFolder("Frustum Settings");
-addReset(fFrustum.add(cfg, "frustumOffsetZ", 1, 35, 0.1).name("Offset Z"), 5);
-addReset(fFrustum.add(cfg, "frustumScreenWidth", 1, 35, 0.1).name("Screen Width").listen(), 10);
-addReset(fFrustum.add(cfg, "frustumScreenHeight", 1, 35, 0.1).name("Screen Height").listen(), 10);
+frustumOffsetZCtrl = addReset(fFrustum.add(cfg, "frustumOffsetZ", 0.1, 50, 0.1).name("Offset Z"), 5);
+addReset(fFrustum.add(cfg, "frustumScreenWidth", 1, 35, 0.1).name("Screen Width").listen(), () => onResize());
+addReset(fFrustum.add(cfg, "frustumScreenHeight", 1, 35, 0.1).name("Screen Height").listen(), () => onResize());
+
+fFrustum.add({ globalReset: () => {
+  cfg.frustumOffsetZ = 5;
+  if(frustumOffsetZCtrl) frustumOffsetZCtrl.updateDisplay();
+  onResize();
+}}, 'globalReset').name('Global Reset');
 
 function updateProjMode(val) {
   if (val === "parallax") {
@@ -599,7 +639,7 @@ function animate() {
 
     if (cfg.projMode === "parallax") {
       const targetX = dx * cfg.sensX;
-      const targetY = 1.5 - dy * cfg.sensY;
+      const targetY = cfg.cameraCenterY - dy * cfg.sensY;
       const targetZ = cfg.baseDist * (neutralZ / faceRatio);
 
       camX += (targetX - camX) * cfg.smoothing;
@@ -607,11 +647,12 @@ function animate() {
       camZ += (targetZ - camZ) * cfg.smoothing;
 
       camera.position.set(camX, camY, camZ);
+      lookTarget.set(0, cfg.cameraCenterY, 0);
       camera.lookAt(lookTarget);
     } else {
       // Frustum Off-Axis Projection logic
       const targetX = dx * cfg.frustumScreenWidth; 
-      const targetY = 1.5 - dy * cfg.frustumScreenHeight;
+      const targetY = cfg.cameraCenterY - dy * cfg.frustumScreenHeight;
       const targetZ = cfg.frustumOffsetZ * (neutralZ / faceRatio);
 
       camX += (targetX - camX) * cfg.smoothing;
@@ -629,8 +670,8 @@ function animate() {
 
       const left   = (-halfW - camX) * scale;
       const right  = ( halfW - camX) * scale;
-      const bottom = (1.5 - halfH - camY) * scale;
-      const top    = (1.5 + halfH - camY) * scale;
+      const bottom = (cfg.cameraCenterY - halfH - camY) * scale;
+      const top    = (cfg.cameraCenterY + halfH - camY) * scale;
 
       camera.projectionMatrix.makePerspective(left, right, top, bottom, near, far);
     }
