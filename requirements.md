@@ -29,3 +29,16 @@
 1. Add controls to rotate the scene itself (starting rotation of objects)
 2. Add a switch to toggle between 'parallax' and 'off-axis/frustum' calculations
 3. Show a set of dynamic GUI controls depending on the active projection switch
+
+## REQ-004: Polishing Scene Controls & Materials (2026-03-27)
+1. Add controls to set X, Y, Z translation of the entire scene independently
+2. Fix material texture pathing for `MTLLoader`
+3. Add `Use Materials` switch to toggle raw base material
+4. Provide a `Reset Transform` function for rapid repositioning
+
+## REQ-005: Lighting Controls (2026-03-27)
+**Branch**: REQ-005-lighting
+
+1. Add environment color control (affects scene background and fog)
+2. Add main light color control
+3. Add main light intensity control

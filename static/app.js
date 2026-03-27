@@ -8,16 +8,34 @@ import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 // ---------------------------------------------------------------------------
 const cfg = {
   scene:        "default",
-  offsetX:      0,       // webcam horizontal offset correction
-  offsetY:      0,       // webcam vertical offset correction
-  sensX:        6,       // horizontal movement amplification
-  sensY:        4,       // vertical movement amplification
-  sensZ:        3,       // depth (zoom) amplification
-  smoothing:    0.12,    // lerp factor (lower = smoother, higher = snappier)
-  baseDist:     5,       // neutral camera distance from scene center
-  showPip:      true,    // show PiP camera overlay
-  showJson:     true,    // show tracking JSON
+  projMode:     "parallax",
+
+  sceneRotX:    0,
+  sceneRotY:    0,
+  sceneRotZ:    0,
+  scenePosX:    0,
+  scenePosY:    0,
+  scenePosZ:    0,
+
+  offsetX:      0,
+  offsetY:      0,
+  sensX:        6,
+  sensY:        4,
+  sensZ:        3,
+  smoothing:    0.12,
+  baseDist:     5,
+
+  frustumScreenWidth: 10,
+  frustumScreenHeight: 6,
+
+  showPip:      true,
+  showJson:     true,
+  useMaterials: true,
   resetNeutral() { neutralX = lastRawX; neutralY = lastRawY; neutralZ = lastRawZ; },
+  resetSceneTransform() { 
+    cfg.sceneRotX = 0; cfg.sceneRotY = 0; cfg.sceneRotZ = 0; 
+    cfg.scenePosX = 0; cfg.scenePosY = 0; cfg.scenePosZ = 0; 
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -48,8 +66,11 @@ const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 10
 camera.position.set(0, 1.5, cfg.baseDist);
 
 // --- Room ---
+const worldGroup = new THREE.Group();
+scene.add(worldGroup);
+
 const defaultSceneGroup = new THREE.Group();
-scene.add(defaultSceneGroup);
+worldGroup.add(defaultSceneGroup);
 
 const roomW = 10, roomH = 6, roomD = 12;
 const wallMat  = new THREE.MeshStandardMaterial({ color: 0x1a1d25, roughness: 0.85, metalness: 0.1 });
@@ -199,8 +220,8 @@ function updateJsonDisplay() {
     recv: wsFramesReceived,
     face: faceDetected,
     raw: { x: lastRawX.toFixed(3), y: lastRawY.toFixed(3), z: lastRawZ.toFixed(3) },
-    neutral: { x: neutralX.toFixed(3), y: neutralY.toFixed(3), z: neutralZ.toFixed(3) },
     camera: { x: camX.toFixed(2), y: camY.toFixed(2), z: camZ.toFixed(2) },
+    mode: cfg.projMode,
   };
   if (lastTrackData && lastTrackData.detected) {
     info.score = lastTrackData.score;
@@ -247,10 +268,22 @@ let currentLoadedScene = null;
 let scenesList = [];
 let sceneController = null;
 
+const projController = gui.add(cfg, "projMode", ["parallax", "frustum"]).name("Projection Mode");
+
 const fScene = gui.addFolder("Scene");
 sceneController = fScene.add(cfg, "scene", ["default"]).name("Select Scene").onChange(val => {
   loadScene(val);
 });
+fScene.add(cfg, "useMaterials").name("Use Materials").onChange(() => {
+  if(cfg.scene !== "default") loadScene(cfg.scene);
+});
+fScene.add(cfg, "scenePosX", -20, 20, 0.1).name("Position X").listen();
+fScene.add(cfg, "scenePosY", -20, 20, 0.1).name("Position Y").listen();
+fScene.add(cfg, "scenePosZ", -20, 20, 0.1).name("Position Z").listen();
+fScene.add(cfg, "sceneRotX", -Math.PI, Math.PI, 0.01).name("Rotate X").listen();
+fScene.add(cfg, "sceneRotY", -Math.PI, Math.PI, 0.01).name("Rotate Y").listen();
+fScene.add(cfg, "sceneRotZ", -Math.PI, Math.PI, 0.01).name("Rotate Z").listen();
+fScene.add(cfg, "resetSceneTransform").name("Reset Transform");
 
 async function fetchScenes() {
   try {
@@ -294,9 +327,10 @@ function loadScene(sceneId) {
   const isGlb = sceneData.model.endsWith('.glb') || sceneData.model.endsWith('.gltf');
 
   if (isObj) {
-    if (sceneData.mtl) {
+    if (sceneData.mtl && cfg.useMaterials) {
       const mtlLoader = new MTLLoader();
       mtlLoader.setPath(basePath);
+      mtlLoader.setResourcePath(basePath);
       mtlLoader.load(sceneData.mtl, (materials) => {
         materials.preload();
         const objLoader = new OBJLoader();
@@ -310,6 +344,11 @@ function loadScene(sceneId) {
       const objLoader = new OBJLoader();
       objLoader.setPath(basePath);
       objLoader.load(sceneData.model, (object) => {
+        // Apply default material if material switch is off or no mtl exists
+        const defaultMat = new THREE.MeshStandardMaterial({ color: 0x999999, roughness: 0.6, metalness: 0.1 });
+        object.traverse(child => {
+          if (child.isMesh) child.material = defaultMat;
+        });
         setupLoadedScene(object);
       });
     }
@@ -317,7 +356,14 @@ function loadScene(sceneId) {
     const gltfLoader = new GLTFLoader();
     gltfLoader.setPath(basePath);
     gltfLoader.load(sceneData.model, (gltf) => {
-      setupLoadedScene(gltf.scene);
+      const object = gltf.scene;
+      if (!cfg.useMaterials) {
+        const defaultMat = new THREE.MeshStandardMaterial({ color: 0x999999, roughness: 0.6, metalness: 0.1 });
+        object.traverse(child => {
+          if (child.isMesh) child.material = defaultMat;
+        });
+      }
+      setupLoadedScene(object);
     });
   }
 }
@@ -343,7 +389,7 @@ function setupLoadedScene(object) {
     }
   });
 
-  scene.add(object);
+  worldGroup.add(object);
   currentLoadedScene = object;
   statusEl.textContent = `Loaded ${cfg.scene}`;
 }
@@ -351,12 +397,30 @@ function setupLoadedScene(object) {
 const fTracking = gui.addFolder("Tracking");
 fTracking.add(cfg, "offsetX", -0.5, 0.5, 0.01).name("Offset X");
 fTracking.add(cfg, "offsetY", -0.5, 0.5, 0.01).name("Offset Y");
-fTracking.add(cfg, "sensX", 0.5, 15, 0.5).name("Sens X");
-fTracking.add(cfg, "sensY", 0.5, 15, 0.5).name("Sens Y");
-fTracking.add(cfg, "sensZ", 0.5, 10, 0.5).name("Sens Z");
 fTracking.add(cfg, "smoothing", 0.02, 0.5, 0.01).name("Smoothing");
-fTracking.add(cfg, "baseDist", 2, 15, 0.5).name("Base Distance");
 fTracking.add(cfg, "resetNeutral").name("Reset Neutral");
+
+const fParallax = gui.addFolder("Parallax Settings");
+fParallax.add(cfg, "sensX", 0.5, 15, 0.5).name("Sens X");
+fParallax.add(cfg, "sensY", 0.5, 15, 0.5).name("Sens Y");
+fParallax.add(cfg, "sensZ", 0.5, 10, 0.5).name("Sens Z");
+fParallax.add(cfg, "baseDist", 2, 15, 0.5).name("Base Distance");
+
+const fFrustum = gui.addFolder("Frustum Settings");
+fFrustum.add(cfg, "frustumScreenWidth", 1, 30, 0.5).name("Screen Width");
+fFrustum.add(cfg, "frustumScreenHeight", 1, 30, 0.5).name("Screen Height");
+fFrustum.hide();
+
+projController.onChange(val => {
+  if (val === "parallax") {
+    fParallax.show();
+    fFrustum.hide();
+    camera.projectionMatrix.makePerspective(50, innerWidth / innerHeight, 0.1, 100);
+  } else {
+    fParallax.hide();
+    fFrustum.show();
+  }
+});
 
 const fDebug = gui.addFolder("Debug");
 fDebug.add(cfg, "showPip").name("Show PiP").onChange(updatePipVisibility);
@@ -370,22 +434,54 @@ const lookTarget = new THREE.Vector3(0, roomH / 2 - 0.5, -roomD / 4);
 function animate() {
   requestAnimationFrame(animate);
 
+  // Apply world transformation
+  worldGroup.position.set(cfg.scenePosX, cfg.scenePosY, cfg.scenePosZ);
+  worldGroup.rotation.set(cfg.sceneRotX, cfg.sceneRotY, cfg.sceneRotZ);
+
   // Map face position to camera
   if (faceDetected) {
     const dx = (lastRawX - neutralX + cfg.offsetX);
     const dy = (lastRawY - neutralY + cfg.offsetY);
-    const targetX = dx * cfg.sensX;
-    const targetY = 1.5 - dy * cfg.sensY;
     const faceRatio = Math.max(lastRawZ, 0.05);
-    const targetZ = cfg.baseDist * (neutralZ / faceRatio);
 
-    camX += (targetX - camX) * cfg.smoothing;
-    camY += (targetY - camY) * cfg.smoothing;
-    camZ += (targetZ - camZ) * cfg.smoothing;
+    if (cfg.projMode === "parallax") {
+      const targetX = dx * cfg.sensX;
+      const targetY = 1.5 - dy * cfg.sensY;
+      const targetZ = cfg.baseDist * (neutralZ / faceRatio);
+
+      camX += (targetX - camX) * cfg.smoothing;
+      camY += (targetY - camY) * cfg.smoothing;
+      camZ += (targetZ - camZ) * cfg.smoothing;
+
+      camera.position.set(camX, camY, camZ);
+      camera.lookAt(lookTarget);
+    } else {
+      // Frustum Off-Axis Projection logic
+      const targetX = dx * cfg.frustumScreenWidth; 
+      const targetY = 1.5 - dy * cfg.frustumScreenHeight;
+      const targetZ = cfg.baseDist * (neutralZ / faceRatio);
+
+      camX += (targetX - camX) * cfg.smoothing;
+      camY += (targetY - camY) * cfg.smoothing;
+      camZ += (targetZ - camZ) * cfg.smoothing;
+
+      camera.position.set(camX, camY, camZ);
+      camera.rotation.set(0, 0, 0); // Straight gaze down the Z-axis
+
+      const halfW = cfg.frustumScreenWidth / 2;
+      const halfH = cfg.frustumScreenHeight / 2;
+      const near = camera.near;
+      const far = camera.far;
+      const scale = near / Math.max(camZ, 0.1); 
+
+      const left   = (-halfW - camX) * scale;
+      const right  = ( halfW - camX) * scale;
+      const bottom = (1.5 - halfH - camY) * scale;
+      const top    = (1.5 + halfH - camY) * scale;
+
+      camera.projectionMatrix.makePerspective(left, right, top, bottom, near, far);
+    }
   }
-
-  camera.position.set(camX, camY, camZ);
-  camera.lookAt(lookTarget);
 
   updateJsonDisplay();
   renderer.render(scene, camera);

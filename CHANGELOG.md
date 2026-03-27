@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.2.0] - REQ-003 & REQ-004 Transform and Projections
+### Added
+- Unified `worldGroup` wrapper allowing global translation (X/Y/Z) and rotation of the loaded scenes separately from the optical tracking space.
+- New `Projection Mode` switch in the UI. Supports "Parallax" (translational displacement) and "Frustum" (mathematically perfect off-axis frustum skew projection without optical distortion).
+- Integrated `MTLLoader` resource path loading fixes for complex geometric imports.
+- `Use Materials` toggle switch allowing geometric fallback to base structures.
+- Scene Reset Transform UI button to zero-out translation and rotational offsets dynamically.
+
 ## [1.1.0] - REQ-002 Scene Loading
 ### Added
 - Dynamic scene loading capability (`.obj`, `.mtl`, `.glb`, `.gltf`) from the `assets/scenes` directory.
