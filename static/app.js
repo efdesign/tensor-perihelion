@@ -2,17 +2,20 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 // ---------------------------------------------------------------------------
 // Config (exposed to lil-gui)
 // ---------------------------------------------------------------------------
 const cfg = {
   scene:        "default",
-  projMode:     "parallax",
+  projMode:     "frustum",
 
+  lightType:    "hdr",
   envColor:     0x0e1117,
   lightColor:   0xffeedd,
   lightInt:     40,
+  hdrInt:       1,
 
   sceneRotX:    0,
   sceneRotY:    0,
@@ -35,6 +38,7 @@ const cfg = {
   showPip:      true,
   showJson:     true,
   useMaterials: true,
+  showFloor:    true,
   resetNeutral() { neutralX = lastRawX; neutralY = lastRawY; neutralZ = lastRawZ; },
   resetSceneTransform() { 
     cfg.sceneRotX = 0; cfg.sceneRotY = 0; cfg.sceneRotZ = 0; 
@@ -66,6 +70,10 @@ const scene  = new THREE.Scene();
 scene.background = new THREE.Color(cfg.envColor);
 scene.fog = new THREE.FogExp2(cfg.envColor, 0.04);
 
+// HDR Environment Generator
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+const hdrEnv = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
 camera.position.set(0, 1.5, cfg.baseDist);
 
@@ -75,6 +83,18 @@ scene.add(worldGroup);
 
 const defaultSceneGroup = new THREE.Group();
 worldGroup.add(defaultSceneGroup);
+
+const customFloorMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.9, metalness: 0.05 });
+const customFloor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), customFloorMat);
+customFloor.rotation.x = -Math.PI / 2;
+customFloor.receiveShadow = true;
+customFloor.visible = cfg.showFloor;
+worldGroup.add(customFloor);
+
+const customGrid = new THREE.GridHelper(50, 50, 0x222633, 0x181b24);
+customGrid.position.y = 0.005;
+customGrid.visible = cfg.showFloor;
+worldGroup.add(customGrid);
 
 const roomW = 10, roomH = 6, roomD = 12;
 const wallMat  = new THREE.MeshStandardMaterial({ color: 0x1a1d25, roughness: 0.85, metalness: 0.1 });
@@ -281,6 +301,10 @@ sceneController = fScene.add(cfg, "scene", ["default"]).name("Select Scene").onC
 fScene.add(cfg, "useMaterials").name("Use Materials").onChange(() => {
   if(cfg.scene !== "default") loadScene(cfg.scene);
 });
+fScene.add(cfg, "showFloor").name("Generate Floor").onChange(val => {
+  customFloor.visible = val;
+  customGrid.visible = val;
+});
 fScene.add(cfg, "scenePosX", -20, 20, 0.1).name("Position X").listen();
 fScene.add(cfg, "scenePosY", -20, 20, 0.1).name("Position Y").listen();
 fScene.add(cfg, "scenePosZ", -20, 20, 0.1).name("Position Z").listen();
@@ -294,12 +318,39 @@ fLight.addColor(cfg, "envColor").name("Env Color").onChange(val => {
   scene.background.set(val);
   scene.fog.color.set(val);
 });
-fLight.addColor(cfg, "lightColor").name("Light Color").onChange(val => {
+
+fLight.add(cfg, "lightType", ["point", "hdr"]).name("Light Setup").onChange(val => updateLightType(val));
+
+const cPointColor = fLight.addColor(cfg, "lightColor").name("Point Color").onChange(val => {
   pointLight.color.set(val);
 });
-fLight.add(cfg, "lightInt", 0, 150, 1).name("Light Intensity").onChange(val => {
+const cPointInt = fLight.add(cfg, "lightInt", 0, 150, 1).name("Point Intensity").onChange(val => {
   pointLight.intensity = val;
 });
+
+const cHdrInt = fLight.add(cfg, "hdrInt", 0, 5, 0.1).name("HDR Intensity").onChange(val => {
+  scene.environmentIntensity = val;
+});
+
+function updateLightType(val) {
+  if (val === "point") {
+    cPointColor.show();
+    cPointInt.show();
+    cHdrInt.hide();
+    scene.environment = null;
+    pointLight.visible = true;
+    spotLight.visible = true;
+  } else {
+    cPointColor.hide();
+    cPointInt.hide();
+    cHdrInt.show();
+    scene.environment = hdrEnv;
+    scene.environmentIntensity = cfg.hdrInt;
+    pointLight.visible = false;
+    spotLight.visible = false;
+  }
+}
+updateLightType(cfg.lightType);
 
 async function fetchScenes() {
   try {
@@ -317,7 +368,7 @@ function loadScene(sceneId) {
   defaultSceneGroup.visible = isDefault;
 
   if (currentLoadedScene) {
-    scene.remove(currentLoadedScene);
+    worldGroup.remove(currentLoadedScene);
     currentLoadedScene.traverse(child => {
       if (child.isMesh) {
         if (child.geometry) child.geometry.dispose();
@@ -395,7 +446,7 @@ function setupLoadedScene(object) {
   
   object.scale.set(scale, scale, scale);
   object.position.x = -center.x * scale;
-  object.position.y = -center.y * scale + roomH / 4;
+  object.position.y = -center.y * scale + (size.y * scale) / 2;
   object.position.z = -center.z * scale - roomD / 4;
 
   object.traverse(child => {

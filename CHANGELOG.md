@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.0] - REQ-006 Advanced Lighting & Default Profile Fixes
+### Added
+- Integrated `RoomEnvironment` simulated HDRI for physically accurate PBR lighting.
+- Enabled switching between "Point Light" and "Skylight HDR" illumination in the UI.
+- Added dynamic show/hide toggle for a customizable floor plane and global alignment grid.
+### Changed
+- "Frustum" true off-axis projection mapping is now the default mode.
+- "Skylight HDR" and "Generate Floor" are enabled by default for out-of-the-box immersion.
+### Fixed
+- Addressed a memory-leak where switching sub-objects sequentially failed to remove them from `worldGroup`.
+
 ## [1.3.0] - REQ-005 Basic Lighting Controls
 ### Added
 - Real-time environment background and fog color mapping via GUI controls.
