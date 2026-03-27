@@ -210,6 +210,30 @@ async def ws_endpoint(ws: WebSocket):
 # ---------------------------------------------------------------------------
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
+if not os.path.exists("assets"):
+    os.makedirs("assets")
+app.mount("/assets", StaticFiles(directory="assets"), name="assets")
+
+
+@app.get("/api/scenes")
+def get_scenes():
+    scenes_dir = os.path.join("assets", "scenes")
+    if not os.path.exists(scenes_dir):
+        return []
+    scenes = []
+    for d in os.listdir(scenes_dir):
+        path = os.path.join(scenes_dir, d)
+        if os.path.isdir(path):
+            files = os.listdir(path)
+            model_file = next((f for f in files if f.endswith(('.gltf', '.glb', '.obj'))), None)
+            mtl_file = next((f for f in files if f.endswith('.mtl')), None)
+            if model_file:
+                scenes.append({
+                    "id": d,
+                    "model": model_file,
+                    "mtl": mtl_file
+                })
+    return scenes
 
 @app.get("/")
 async def index():

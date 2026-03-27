@@ -2,8 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
-## [1.0.0] - 2026-03-27
+## [1.1.0] - REQ-002 Scene Loading
+### Added
+- Dynamic scene loading capability (`.obj`, `.mtl`, `.glb`, `.gltf`) from the `assets/scenes` directory.
+- `GET /api/scenes` endpoint to FastAPI backend to detect and stream valid folders automatically.
+- Lil-gui dropdown to switch instantly between the default room and custom 3D assets.
+- Integrated `GLTFLoader`, `OBJLoader`, and `MTLLoader` for immediate mesh replacement + auto-scaling.
 
+## [1.0.0] - 2026-03-27
 ### Added
 - Full-screen Three.js 3D room scene with 5 colored boxes, grid floor, ceiling, and walls
 - Server-side webcam capture via OpenCV (DirectShow backend on Windows, with MSMF fallback)

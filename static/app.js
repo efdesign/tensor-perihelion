@@ -1,9 +1,13 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 
 // ---------------------------------------------------------------------------
 // Config (exposed to lil-gui)
 // ---------------------------------------------------------------------------
 const cfg = {
+  scene:        "default",
   offsetX:      0,       // webcam horizontal offset correction
   offsetY:      0,       // webcam vertical offset correction
   sensX:        6,       // horizontal movement amplification
@@ -44,6 +48,9 @@ const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 10
 camera.position.set(0, 1.5, cfg.baseDist);
 
 // --- Room ---
+const defaultSceneGroup = new THREE.Group();
+scene.add(defaultSceneGroup);
+
 const roomW = 10, roomH = 6, roomD = 12;
 const wallMat  = new THREE.MeshStandardMaterial({ color: 0x1a1d25, roughness: 0.85, metalness: 0.1 });
 const floorMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.9, metalness: 0.05 });
@@ -51,29 +58,29 @@ const floorMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
-scene.add(floor);
+defaultSceneGroup.add(floor);
 
 const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), wallMat);
 ceiling.rotation.x = Math.PI / 2;
 ceiling.position.y = roomH;
-scene.add(ceiling);
+defaultSceneGroup.add(ceiling);
 
 const backWall = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomH), wallMat);
 backWall.position.set(0, roomH / 2, -roomD / 2);
 backWall.receiveShadow = true;
-scene.add(backWall);
+defaultSceneGroup.add(backWall);
 
 const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(roomD, roomH), wallMat);
 leftWall.rotation.y = Math.PI / 2;
 leftWall.position.set(-roomW / 2, roomH / 2, 0);
 leftWall.receiveShadow = true;
-scene.add(leftWall);
+defaultSceneGroup.add(leftWall);
 
 const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(roomD, roomH), wallMat);
 rightWall.rotation.y = -Math.PI / 2;
 rightWall.position.set(roomW / 2, roomH / 2, 0);
 rightWall.receiveShadow = true;
-scene.add(rightWall);
+defaultSceneGroup.add(rightWall);
 
 // --- Boxes ---
 const boxColors = [0x38bdf8, 0xa78bfa, 0xf472b6, 0x34d399, 0xfbbf24];
@@ -94,12 +101,12 @@ boxes.forEach((b, i) => {
   mesh.position.set(...b.p);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  scene.add(mesh);
+  defaultSceneGroup.add(mesh);
 });
 
 const grid = new THREE.GridHelper(roomW, 20, 0x222633, 0x181b24);
 grid.position.y = 0.005;
-scene.add(grid);
+defaultSceneGroup.add(grid);
 
 // --- Lights ---
 scene.add(new THREE.AmbientLight(0x8899bb, 0.4));
@@ -232,9 +239,115 @@ window.addEventListener("resize", onResize);
 onResize();
 
 // ---------------------------------------------------------------------------
-// lil-gui
+// lil-gui & Scene Loading
 // ---------------------------------------------------------------------------
 const gui = new lil.GUI({ title: "Controls" });
+
+let currentLoadedScene = null;
+let scenesList = [];
+let sceneController = null;
+
+const fScene = gui.addFolder("Scene");
+sceneController = fScene.add(cfg, "scene", ["default"]).name("Select Scene").onChange(val => {
+  loadScene(val);
+});
+
+async function fetchScenes() {
+  try {
+    const res = await fetch("/api/scenes");
+    scenesList = await res.json();
+    const options = ["default", ...scenesList.map(s => s.id)];
+    sceneController = sceneController.options(options);
+  } catch(e) {
+    console.warn("Failed to fetch scenes", e);
+  }
+}
+
+function loadScene(sceneId) {
+  const isDefault = sceneId === "default";
+  defaultSceneGroup.visible = isDefault;
+
+  if (currentLoadedScene) {
+    scene.remove(currentLoadedScene);
+    currentLoadedScene.traverse(child => {
+      if (child.isMesh) {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+          else child.material.dispose();
+        }
+      }
+    });
+    currentLoadedScene = null;
+  }
+
+  if (isDefault) return;
+
+  const sceneData = scenesList.find(s => s.id === sceneId);
+  if (!sceneData) return;
+
+  statusEl.textContent = `Loading ${sceneId}...`;
+  statusEl.className = "ok";
+
+  const basePath = `/assets/scenes/${sceneData.id}/`;
+  const isObj = sceneData.model.endsWith('.obj');
+  const isGlb = sceneData.model.endsWith('.glb') || sceneData.model.endsWith('.gltf');
+
+  if (isObj) {
+    if (sceneData.mtl) {
+      const mtlLoader = new MTLLoader();
+      mtlLoader.setPath(basePath);
+      mtlLoader.load(sceneData.mtl, (materials) => {
+        materials.preload();
+        const objLoader = new OBJLoader();
+        objLoader.setMaterials(materials);
+        objLoader.setPath(basePath);
+        objLoader.load(sceneData.model, (object) => {
+          setupLoadedScene(object);
+        });
+      });
+    } else {
+      const objLoader = new OBJLoader();
+      objLoader.setPath(basePath);
+      objLoader.load(sceneData.model, (object) => {
+        setupLoadedScene(object);
+      });
+    }
+  } else if (isGlb) {
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setPath(basePath);
+    gltfLoader.load(sceneData.model, (gltf) => {
+      setupLoadedScene(gltf.scene);
+    });
+  }
+}
+
+function setupLoadedScene(object) {
+  const box = new THREE.Box3().setFromObject(object);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  
+  const maxDim = Math.max(size.x, size.y, size.z);
+  const targetSize = 10;
+  const scale = targetSize / maxDim;
+  
+  object.scale.set(scale, scale, scale);
+  object.position.x = -center.x * scale;
+  object.position.y = -center.y * scale + roomH / 4;
+  object.position.z = -center.z * scale - roomD / 4;
+
+  object.traverse(child => {
+    if(child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+
+  scene.add(object);
+  currentLoadedScene = object;
+  statusEl.textContent = `Loaded ${cfg.scene}`;
+}
+
 const fTracking = gui.addFolder("Tracking");
 fTracking.add(cfg, "offsetX", -0.5, 0.5, 0.01).name("Offset X");
 fTracking.add(cfg, "offsetY", -0.5, 0.5, 0.01).name("Offset Y");
@@ -281,5 +394,6 @@ function animate() {
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
+fetchScenes();
 connectWs();
 animate();
