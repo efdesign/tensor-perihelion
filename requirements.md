@@ -57,10 +57,15 @@
 4. Auto-fit camera logic dynamically to encapsulate loaded models natively within a 50% vertical envelope.
 5. Set the default initial scene load state to an empty room to prevent arbitrary scaling popping.
 
+## REQ-008: Tracking Gaps & Aesthetics (2026-03-27)
+1. Value clamping to prevent extreme camera positions when face detection is noisy.
+2. Upgrade from MediaPipe Face Detector (6 keypoints) to Face Mesh (468 landmarks) for sub-pixel eye tracking precision. Make trackers interchangeable via GUI dropdown API.
+3. Default smoothing value set to `0.2` for balanced fluidity.
+4. Add manual user-controlled Ground Color.
+5. Add a button to sync/link Ground Color with Environment Color for a "seamless background" approach while retaining object shadow-casting properties.
+
 ## Backlog
 1. Integration mapping AI-generated pipelines (e.g., Diffusers) to the 3D scene for dynamic loading and generation.
-2. Value clamping to prevent extreme camera positions when face detection is noisy.
-3. Upgrade from MediaPipe Face Detector (6 keypoints) to Face Mesh (468 landmarks) for sub-pixel eye tracking precision.
 
 ## References
 - [icurtis1/off-axis-sneaker](https://github.com/icurtis1/off-axis-sneaker) - Web-based off-axis parallax viewer (React/TypeScript/Three.js)

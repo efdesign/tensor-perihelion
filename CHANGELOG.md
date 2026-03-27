@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.6.0] - REQ-008 MediaPipe Face Mesh, Clamping, and Seamless Floor
+### Added
+- **Face Mesh Integration**: Upgraded Python backend to support `mediapipe.solutions.face_mesh` for 468-landmark precision tracking (using the irises for exact eye-center tracking and inter-ocular distance for depth), dramatically improving sub-pixel jitter.
+- **Tracker Toggle**: Added an API endpoint `/api/tracker` and a realtime UI dropdown to switch between "Face Detector" (6 keypoints) and "Face Mesh" (468 keypoints) dynamically without restarting the server. Both output identical JSON.
+- **Value Clamping**: Introduced safety bounds for the tracked camera positions to prevent extreme fly-offs on noisy detections. Bounds natively controllable via the `Tracking` GUI.
+- **Smoothing default**: Altered optimal default tracking EMA/lerp smoothing to exactly 0.2.
+- **Ground Color Controls**: Added a dedicated "Ground Color" picker to adjust the floor shader base dynamically (default `0x8a8f99`).
+- **Seamless Match Button**: Added a `Match Env Color` trigger to instantly sync the floor color to the background environment to assist in seamless space rendering while fully respecting light-cast object shadows on the floor.
+
 ## [1.5.0] - REQ-007 Physical Reality Anchoring
 ### Added
 - Implemented real-world physical metric units (cm/m) across the Frustum projection logic, effectively eliminating all edge-stretching and rectilinear distortion.

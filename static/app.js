@@ -12,7 +12,8 @@ const cfg = {
   projMode:     "frustum",
 
   lightType:    "hdr",
-  envColor:     0x0e1117,
+  envColor:     0x8a8f99,
+  groundColor:  0x8a8f99,
   lightColor:   0xffeedd,
   lightInt:     40,
   hdrInt:       1,
@@ -55,6 +56,11 @@ const cfg = {
   clampMaxY:     6,
   clampMinZ:     0.5,
   clampMaxZ:    30,
+  matchEnvBg() {
+    cfg.groundColor = cfg.envColor;
+    if (window.groundColorCtrl) window.groundColorCtrl.updateDisplay();
+    if (window.updateGroundColor) window.updateGroundColor();
+  },
   resetNeutral() { neutralX = lastRawX; neutralY = lastRawY; neutralZ = lastRawZ; },
   resetSceneTransform() { 
     cfg.sceneRotX = 0; cfg.sceneRotY = 0; cfg.sceneRotZ = 0; 
@@ -100,7 +106,7 @@ scene.add(worldGroup);
 const defaultSceneGroup = new THREE.Group();
 scene.add(defaultSceneGroup);
 
-const customFloorMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.9, metalness: 0.05 });
+const customFloorMat = new THREE.MeshStandardMaterial({ color: 0x8a8f99, roughness: 0.9, metalness: 0.05 });
 const customFloor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), customFloorMat);
 customFloor.rotation.x = -Math.PI / 2;
 customFloor.receiveShadow = true;
@@ -125,7 +131,7 @@ scene.add(originMarkerGroup);
 
 const roomW = 10, roomH = 6, roomD = 12;
 const wallMat  = new THREE.MeshStandardMaterial({ color: 0x1a1d25, roughness: 0.85, metalness: 0.1 });
-const floorMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.9, metalness: 0.05 });
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x8a8f99, roughness: 0.9, metalness: 0.05 });
 
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
 floor.rotation.x = -Math.PI / 2;
@@ -435,6 +441,16 @@ fLight.addColor(cfg, "envColor").name("Env Color").onChange(val => {
   scene.background.set(val);
   scene.fog.color.set(val);
 });
+
+window.groundColorCtrl = fLight.addColor(cfg, "groundColor").name("Ground Color").onChange(val => {
+  if (window.updateGroundColor) window.updateGroundColor();
+});
+fLight.add(cfg, "matchEnvBg").name("Match Env Color");
+
+window.updateGroundColor = function() {
+  customFloorMat.color.setHex(cfg.groundColor);
+  floorMat.color.setHex(cfg.groundColor);
+};
 
 fLight.add(cfg, "lightType", ["point", "hdr"]).name("Light Setup").onChange(val => updateLightType(val));
 
