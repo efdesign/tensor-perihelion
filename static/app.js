@@ -26,6 +26,7 @@ const cfg = {
 
   offsetX:      0,
   offsetY:      0,
+  offsetZ:      0,
   sensX:        6,
   sensY:        4,
   sensZ:        3,
@@ -33,12 +34,15 @@ const cfg = {
   baseDist:     5,
 
   frustumScreenWidth: 10,
-  frustumScreenHeight: 6,
+  frustumScreenHeight: 10,
+  frustumOffsetZ:     5,
 
   showPip:      true,
   showJson:     true,
   useMaterials: true,
   showFloor:    true,
+  showMarker:   true,
+  showFog:      true,
   resetNeutral() { neutralX = lastRawX; neutralY = lastRawY; neutralZ = lastRawZ; },
   resetSceneTransform() { 
     cfg.sceneRotX = 0; cfg.sceneRotY = 0; cfg.sceneRotZ = 0; 
@@ -68,7 +72,7 @@ renderer.toneMappingExposure = 1.1;
 
 const scene  = new THREE.Scene();
 scene.background = new THREE.Color(cfg.envColor);
-scene.fog = new THREE.FogExp2(cfg.envColor, 0.04);
+scene.fog = new THREE.FogExp2(cfg.envColor, cfg.showFog ? 0.04 : 0);
 
 // HDR Environment Generator
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -82,19 +86,30 @@ const worldGroup = new THREE.Group();
 scene.add(worldGroup);
 
 const defaultSceneGroup = new THREE.Group();
-worldGroup.add(defaultSceneGroup);
+scene.add(defaultSceneGroup);
 
 const customFloorMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.9, metalness: 0.05 });
 const customFloor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), customFloorMat);
 customFloor.rotation.x = -Math.PI / 2;
 customFloor.receiveShadow = true;
 customFloor.visible = cfg.showFloor;
-worldGroup.add(customFloor);
+scene.add(customFloor);
 
 const customGrid = new THREE.GridHelper(50, 50, 0x222633, 0x181b24);
 customGrid.position.y = 0.005;
 customGrid.visible = cfg.showFloor;
-worldGroup.add(customGrid);
+scene.add(customGrid);
+
+// --- Origin Marker ---
+const originMarkerGroup = new THREE.Group();
+const markerSphere = new THREE.Mesh(
+  new THREE.SphereGeometry(0.08, 16, 16),
+  new THREE.MeshBasicMaterial({ color: 0xff0000, wireframe: true })
+);
+originMarkerGroup.add(markerSphere);
+originMarkerGroup.add(new THREE.AxesHelper(2));
+originMarkerGroup.visible = cfg.showMarker;
+scene.add(originMarkerGroup);
 
 const roomW = 10, roomH = 6, roomD = 12;
 const wallMat  = new THREE.MeshStandardMaterial({ color: 0x1a1d25, roughness: 0.85, metalness: 0.1 });
@@ -178,6 +193,7 @@ let camX = 0, camY = 1.5, camZ = cfg.baseDist;
 let faceDetected = false;
 let lastTrackData = null;
 let wsFramesReceived = 0;
+let pendingNeutralReset = true;
 
 // ---------------------------------------------------------------------------
 // WebSocket -- receive tracking data + preview from server
@@ -212,6 +228,12 @@ function connectWs() {
         lastRawX = d.x;
         lastRawY = d.y;
         lastRawZ = d.z;
+
+        if (pendingNeutralReset) {
+          cfg.resetNeutral();
+          pendingNeutralReset = false;
+        }
+
         statusEl.textContent = `Tracking (${(d.score * 100).toFixed(0)}%) #${d.frame}`;
         statusEl.className = "ok";
       } else {
@@ -277,8 +299,17 @@ btnFs.addEventListener("click", () => {
 // ---------------------------------------------------------------------------
 function onResize() {
   renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
+  const aspect = innerWidth / innerHeight;
+  camera.aspect = aspect;
   camera.updateProjectionMatrix();
+
+  if (aspect >= 1) {
+    cfg.frustumScreenWidth = 10 * aspect;
+    cfg.frustumScreenHeight = 10;
+  } else {
+    cfg.frustumScreenWidth = 10;
+    cfg.frustumScreenHeight = 10 / aspect;
+  }
 }
 window.addEventListener("resize", onResize);
 onResize();
@@ -287,6 +318,42 @@ onResize();
 // lil-gui & Scene Loading
 // ---------------------------------------------------------------------------
 const gui = new lil.GUI({ title: "Controls" });
+
+function addReset(controller, resetValue) {
+  const btn = document.createElement('button');
+  btn.innerHTML = '↺';
+  btn.title = 'Reset to default';
+  btn.style.marginLeft = '2px';
+  btn.style.padding = '0';
+  btn.style.width = '14px';
+  btn.style.cursor = 'pointer';
+  btn.style.background = 'transparent';
+  btn.style.border = 'none';
+  btn.style.color = '#888';
+  btn.style.fontSize = '11px';
+  btn.style.display = 'flex';
+  btn.style.alignItems = 'center';
+  btn.style.justifyContent = 'center';
+  btn.onmouseover = () => btn.style.color = '#fff';
+  btn.onmouseout = () => btn.style.color = '#888';
+  btn.onclick = () => controller.setValue(resetValue);
+  
+  const nameEl = controller.domElement.querySelector('.name');
+  if (nameEl) {
+    const text = nameEl.textContent;
+    if (/\bX\b/.test(text) || text.includes('X (deg)')) nameEl.style.color = '#ff6b6b';
+    if (/\bY\b/.test(text) || text.includes('Y (deg)')) nameEl.style.color = '#51cf66';
+    if (/\bZ\b/.test(text) || text.includes('Z (deg)')) nameEl.style.color = '#339af0';
+  }
+
+  const widget = controller.domElement.querySelector('.widget');
+  if (widget) {
+    widget.appendChild(btn);
+  } else {
+    controller.domElement.appendChild(btn);
+  }
+  return controller;
+}
 
 let currentLoadedScene = null;
 let scenesList = [];
@@ -305,13 +372,18 @@ fScene.add(cfg, "showFloor").name("Generate Floor").onChange(val => {
   customFloor.visible = val;
   customGrid.visible = val;
 });
-fScene.add(cfg, "scenePosX", -20, 20, 0.1).name("Position X").listen();
-fScene.add(cfg, "scenePosY", -20, 20, 0.1).name("Position Y").listen();
-fScene.add(cfg, "scenePosZ", -20, 20, 0.1).name("Position Z").listen();
-fScene.add(cfg, "sceneRotX", -Math.PI, Math.PI, 0.01).name("Rotate X").listen();
-fScene.add(cfg, "sceneRotY", -Math.PI, Math.PI, 0.01).name("Rotate Y").listen();
-fScene.add(cfg, "sceneRotZ", -Math.PI, Math.PI, 0.01).name("Rotate Z").listen();
-fScene.add(cfg, "resetSceneTransform").name("Reset Transform");
+fScene.add(cfg, "showMarker").name("Show Origin Marker").onChange(val => {
+  originMarkerGroup.visible = val;
+});
+fScene.add(cfg, "showFog").name("Show Fog").onChange(val => {
+  scene.fog.density = val ? 0.04 : 0;
+});
+addReset(fScene.add(cfg, "scenePosX", -20, 20, 0.1).name("Position X").listen(), 0);
+addReset(fScene.add(cfg, "scenePosY", -20, 20, 0.1).name("Position Y").listen(), 0);
+addReset(fScene.add(cfg, "scenePosZ", -20, 20, 0.1).name("Position Z").listen(), 0);
+addReset(fScene.add(cfg, "sceneRotX", -180, 180, 1).name("Rotate X (deg)").listen(), 0);
+addReset(fScene.add(cfg, "sceneRotY", -180, 180, 1).name("Rotate Y (deg)").listen(), 0);
+addReset(fScene.add(cfg, "sceneRotZ", -180, 180, 1).name("Rotate Z (deg)").listen(), 0);
 
 const fLight = gui.addFolder("Lighting");
 fLight.addColor(cfg, "envColor").name("Env Color").onChange(val => {
@@ -381,7 +453,10 @@ function loadScene(sceneId) {
     currentLoadedScene = null;
   }
 
-  if (isDefault) return;
+  if (isDefault) {
+    pendingNeutralReset = true;
+    return;
+  }
 
   const sceneData = scenesList.find(s => s.id === sceneId);
   if (!sceneData) return;
@@ -459,26 +534,30 @@ function setupLoadedScene(object) {
   worldGroup.add(object);
   currentLoadedScene = object;
   statusEl.textContent = `Loaded ${cfg.scene}`;
+  
+  // Schedule a neutral pose reset as soon as tracking mapping resumes
+  pendingNeutralReset = true;
 }
 
 const fTracking = gui.addFolder("Tracking");
-fTracking.add(cfg, "offsetX", -0.5, 0.5, 0.01).name("Offset X");
-fTracking.add(cfg, "offsetY", -0.5, 0.5, 0.01).name("Offset Y");
-fTracking.add(cfg, "smoothing", 0.02, 0.5, 0.01).name("Smoothing");
+addReset(fTracking.add(cfg, "offsetX", -0.5, 0.5, 0.01).name("Offset X"), 0);
+addReset(fTracking.add(cfg, "offsetY", -0.5, 0.5, 0.01).name("Offset Y"), 0);
+addReset(fTracking.add(cfg, "offsetZ", -0.5, 0.5, 0.01).name("Offset Z"), 0);
+addReset(fTracking.add(cfg, "smoothing", 0.02, 0.5, 0.01).name("Smoothing"), 0.12);
 fTracking.add(cfg, "resetNeutral").name("Reset Neutral");
 
 const fParallax = gui.addFolder("Parallax Settings");
-fParallax.add(cfg, "sensX", 0.5, 15, 0.5).name("Sens X");
-fParallax.add(cfg, "sensY", 0.5, 15, 0.5).name("Sens Y");
-fParallax.add(cfg, "sensZ", 0.5, 10, 0.5).name("Sens Z");
-fParallax.add(cfg, "baseDist", 2, 15, 0.5).name("Base Distance");
+addReset(fParallax.add(cfg, "sensX", 0.5, 15, 0.5).name("Sens X"), 6);
+addReset(fParallax.add(cfg, "sensY", 0.5, 15, 0.5).name("Sens Y"), 4);
+addReset(fParallax.add(cfg, "sensZ", 0.5, 10, 0.5).name("Sens Z"), 3);
+addReset(fParallax.add(cfg, "baseDist", 2, 15, 0.5).name("Base Distance"), 5);
 
 const fFrustum = gui.addFolder("Frustum Settings");
-fFrustum.add(cfg, "frustumScreenWidth", 1, 30, 0.5).name("Screen Width");
-fFrustum.add(cfg, "frustumScreenHeight", 1, 30, 0.5).name("Screen Height");
-fFrustum.hide();
+addReset(fFrustum.add(cfg, "frustumOffsetZ", 1, 35, 0.1).name("Offset Z"), 5);
+addReset(fFrustum.add(cfg, "frustumScreenWidth", 1, 35, 0.1).name("Screen Width").listen(), 10);
+addReset(fFrustum.add(cfg, "frustumScreenHeight", 1, 35, 0.1).name("Screen Height").listen(), 10);
 
-projController.onChange(val => {
+function updateProjMode(val) {
   if (val === "parallax") {
     fParallax.show();
     fFrustum.hide();
@@ -487,7 +566,9 @@ projController.onChange(val => {
     fParallax.hide();
     fFrustum.show();
   }
-});
+}
+projController.onChange(val => updateProjMode(val));
+updateProjMode(cfg.projMode);
 
 const fDebug = gui.addFolder("Debug");
 fDebug.add(cfg, "showPip").name("Show PiP").onChange(updatePipVisibility);
@@ -503,13 +584,18 @@ function animate() {
 
   // Apply world transformation
   worldGroup.position.set(cfg.scenePosX, cfg.scenePosY, cfg.scenePosZ);
-  worldGroup.rotation.set(cfg.sceneRotX, cfg.sceneRotY, cfg.sceneRotZ);
+  worldGroup.rotation.set(
+    THREE.MathUtils.degToRad(cfg.sceneRotX),
+    THREE.MathUtils.degToRad(cfg.sceneRotY),
+    THREE.MathUtils.degToRad(cfg.sceneRotZ)
+  );
 
   // Map face position to camera
   if (faceDetected) {
     const dx = (lastRawX - neutralX + cfg.offsetX);
     const dy = (lastRawY - neutralY + cfg.offsetY);
-    const faceRatio = Math.max(lastRawZ, 0.05);
+    const modifiedRawZ = lastRawZ + cfg.offsetZ;
+    const faceRatio = Math.max(modifiedRawZ, 0.05);
 
     if (cfg.projMode === "parallax") {
       const targetX = dx * cfg.sensX;
@@ -526,7 +612,7 @@ function animate() {
       // Frustum Off-Axis Projection logic
       const targetX = dx * cfg.frustumScreenWidth; 
       const targetY = 1.5 - dy * cfg.frustumScreenHeight;
-      const targetZ = cfg.baseDist * (neutralZ / faceRatio);
+      const targetZ = cfg.frustumOffsetZ * (neutralZ / faceRatio);
 
       camX += (targetX - camX) * cfg.smoothing;
       camY += (targetY - camY) * cfg.smoothing;
