@@ -47,6 +47,7 @@ const cfg = {
   showJson:     true,
   useMaterials: true,
   showFloor:    true,
+  showGrid:     true,
   showMarker:   false,
   showFog:      true,
   trackerMode:  "mesh",
@@ -219,6 +220,54 @@ hdrShadowLight.shadow.camera.top = d;
 hdrShadowLight.shadow.camera.bottom = -d;
 scene.add(hdrShadowLight);
 scene.add(hdrShadowLight.target);
+
+// ------------- MEASUREMENT LABELS -------------
+const labelsContainer = document.createElement('div');
+labelsContainer.style.position = 'absolute';
+labelsContainer.style.top = '0';
+labelsContainer.style.left = '0';
+labelsContainer.style.width = '100%';
+labelsContainer.style.height = '100%';
+labelsContainer.style.pointerEvents = 'none';
+labelsContainer.style.overflow = 'hidden';
+labelsContainer.style.zIndex = '100'; // above canvas
+document.body.appendChild(labelsContainer);
+
+window.gridLabel = document.createElement('div');
+gridLabel.style.position = 'absolute';
+gridLabel.style.background = 'rgba(0,0,0,0.6)';
+gridLabel.style.color = '#fff';
+gridLabel.style.padding = '2px 4px';
+gridLabel.style.fontSize = '10px';
+gridLabel.style.borderRadius = '2px';
+gridLabel.style.border = '1px solid rgba(255,255,255,0.2)';
+gridLabel.style.transform = 'translate(-50%, -50%)';
+gridLabel.innerText = '1m';
+gridLabel.style.display = 'none';
+labelsContainer.appendChild(gridLabel);
+
+window.objLabel = document.createElement('div');
+objLabel.style.position = 'absolute';
+objLabel.style.background = 'rgba(56,189,248,0.85)';
+objLabel.style.color = '#fff';
+objLabel.style.padding = '2px 6px';
+objLabel.style.fontSize = '11px';
+objLabel.style.fontWeight = 'bold';
+objLabel.style.borderRadius = '3px';
+objLabel.style.pointerEvents = 'none';
+objLabel.style.transform = 'translate(-50%, -100%)';
+objLabel.style.marginTop = '-8px';
+objLabel.style.display = 'none';
+objLabel.style.whiteSpace = 'nowrap';
+labelsContainer.appendChild(objLabel);
+
+function toScreenPosition(vector3, camera) {
+    const v = vector3.clone();
+    v.project(camera);
+    const x = (v.x * .5 + .5) * innerWidth;
+    const y = (v.y * -.5 + .5) * innerHeight;
+    return { x, y, z: v.z };
+}
 
 // ---------------------------------------------------------------------------
 // Camera tracking state
@@ -478,9 +527,16 @@ fScene.add({ openLocal: async () => {
 fScene.add(cfg, "useMaterials").name("Use Materials").onChange(() => {
   if (cfg.scene !== "default" && cfg.scene !== "none") loadScene(cfg.scene);
 });
-fScene.add(cfg, "showFloor").name("Generate Floor").onChange(val => {
+fScene.add(cfg, "showFloor").name("Show Floor").onChange(val => {
   customFloor.visible = val;
+});
+fScene.add(cfg, "showGrid").name("Show Grid").onChange(val => {
   customGrid.visible = val;
+  grid.visible = val;
+  if (!val) {
+    if (window.gridLabel) window.gridLabel.style.display = 'none';
+    if (window.objLabel) window.objLabel.style.display = 'none';
+  }
 });
 fScene.add(cfg, "showMarker").name("Show Origin Marker").onChange(val => {
   originMarkerGroup.visible = val;
@@ -885,6 +941,45 @@ function animate() {
   }
 
   updateJsonDisplay();
+
+  // Overlay Labels Hook
+  if (cfg.showGrid && cfg.scene !== "none") {
+      const p1 = toScreenPosition(new THREE.Vector3(0.5, 0, 0.5), camera);
+      if (p1.z < 1.0 && p1.z > -1.0) {
+          gridLabel.style.display = 'block';
+          gridLabel.style.left = p1.x + 'px';
+          gridLabel.style.top = p1.y + 'px';
+      } else {
+          gridLabel.style.display = 'none';
+      }
+
+      if (currentLoadedScene) {
+          const worldBox = new THREE.Box3().setFromObject(worldGroup);
+          const size = worldBox.getSize(new THREE.Vector3());
+          objLabel.innerText = `W: ${size.x.toFixed(2)}m \u00d7 H: ${size.y.toFixed(2)}m \u00d7 D: ${size.z.toFixed(2)}m`;
+          
+          const topCenter = new THREE.Vector3(
+              (worldBox.min.x + worldBox.max.x) / 2,
+              worldBox.max.y,
+              (worldBox.min.z + worldBox.max.z) / 2
+          );
+          
+          const p2 = toScreenPosition(topCenter, camera);
+          if (p2.z < 1.0 && p2.z > -1.0) {
+              objLabel.style.display = 'block';
+              objLabel.style.left = p2.x + 'px';
+              objLabel.style.top = p2.y + 'px';
+          } else {
+              objLabel.style.display = 'none';
+          }
+      } else {
+          objLabel.style.display = 'none';
+      }
+  } else {
+      gridLabel.style.display = 'none';
+      objLabel.style.display = 'none';
+  }
+
   renderer.render(scene, camera);
 }
 

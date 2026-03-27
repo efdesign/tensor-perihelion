@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.10.0] - REQ-012 Dimensional Markers & Grid Splitting
+### Added
+- **HTML UI Overlay Integration**: Injected a persistent cross-layer spanning the 3D viewport dedicated to absolute spatial measurements that trace object positions natively across the camera projection matrices.
+- **Dynamic Object Bounds Labels**: The dimensions of any imported scenes (Length, Width, Height bounds formatted in specific local *meters*) correctly populate above the physical object, perpetually scaling interactively as scaling controls are tweaked. 
+- **Decoupled Grid/Floor Displays**: Re-routed grid visibility logic. Previously bound heavily to `Show Floor`, `Show Grid` now has dedicated GUI controls, toggling the wireframes independent of shadow-receiving solids organically.
+
 ## [1.9.1] - Hotfix
 - **Raycaster Desync Fix**: Re-architected the `Raycaster` component during object interactions. It now forces a strict re-synchronization of spatial Matrix calculations before shooting rays (resolving off-axis tracking mismatches). It also implements an invisible O(1) `Box3` fallback intersection explicitly to allow users to reliably click and drag thin geometries, point clouds, or skeletal meshes.
 

@@ -81,6 +81,12 @@
 2. Provide a top-level GUI toggle (`Enable Shadows`) enabling users to kill or initialize shadows physically.
 3. Resolve limitations with HDR Global Illumination mapping by inserting a synchronized overhead pseudo-sun `DirectionalLight` to accurately cast shadows on behalf of the environment without washing out reflections.
 
+## REQ-012: Grid Disentanglement & Spatial Measurement Markers (2026-03-27)
+1. Disentangle the "Show Floor" parameter to explicitly manage only Floor Meshes. Introduce "Show Grid" dedicated exclusively to grid plane overlays.
+2. Introduce lightweight, persistent HTML/CSS markers hovering within the 3D space indicating physical reference constraints natively inside the canvas bounds.
+3. Pin a static `1m` debug marker natively attached to the primary corner cell of the generic grid environment.
+4. Auto-calculate the universal `[Width x Height x Depth]` bounding scales explicitly in physical meters (accounting for Model Size scaling) perpetually floating above imported models. 
+
 ## Backlog
 1. Integration mapping AI-generated pipelines (e.g., Diffusers) to the 3D scene for dynamic loading and generation.
 
