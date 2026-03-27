@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tensor Perihelion - Face-Tracking 3D Viewer</title>
+  <meta name="description" content="A parallax 3D room controlled by face tracking via webcam." />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <!-- PiP camera overlay (top-left) -->
+  <div id="pip">
+    <img id="pip-img" alt="Camera feed" />
+    <div id="pip-label">Camera Feed (server-side)</div>
+  </div>
+
+  <!-- Tracking data JSON display -->
+  <pre id="track-json"></pre>
+
+  <!-- Fullscreen toggle -->
+  <button id="btn-fs" title="Toggle fullscreen">&#x26F6;</button>
+
+  <!-- Status indicator -->
+  <div id="status">Connecting...</div>
+
+  <!-- Three.js r170 -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <!-- lil-gui -->
+  <script src="https://cdn.jsdelivr.net/npm/lil-gui@0.20/dist/lil-gui.umd.min.js"></script>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

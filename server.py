@@ -1,0 +1,216 @@
+"""Face-tracking 3D parallax viewer -- FastAPI backend with direct webcam capture."""
+import os
+import cv2
+import numpy as np
+import mediapipe as mp
+from mediapipe.tasks import python as mp_python
+from mediapipe.tasks.python import vision
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+import json
+import asyncio
+import threading
+import time
+import logging
+import base64
+
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("tracker")
+
+app = FastAPI()
+
+# ---------------------------------------------------------------------------
+# MediaPipe face detector
+# ---------------------------------------------------------------------------
+MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "blaze_face_short_range.tflite")
+
+base_options = mp_python.BaseOptions(model_asset_path=MODEL_PATH)
+options = vision.FaceDetectorOptions(
+    base_options=base_options,
+    min_detection_confidence=0.4,
+)
+detector = vision.FaceDetector.create_from_options(options)
+
+# ---------------------------------------------------------------------------
+# Shared state from capture thread
+# ---------------------------------------------------------------------------
+_lock = threading.Lock()
+_latest: dict = {"detected": False, "frame": 0}
+_latest_preview: bytes = b""  # JPEG bytes of annotated frame
+_cam_active = False
+
+PREVIEW_W, PREVIEW_H = 320, 240
+KP_COLORS = [
+    (244, 114, 182),  # right eye  - pink
+    (244, 114, 182),  # left eye   - pink
+    (251, 191, 36),   # nose       - amber
+    (52, 211, 153),   # mouth      - emerald
+    (167, 139, 250),  # right ear  - violet
+    (167, 139, 250),  # left ear   - violet
+]
+KP_LABELS = ["R.Eye", "L.Eye", "Nose", "Mouth", "R.Ear", "L.Ear"]
+
+
+def _capture_loop():
+    """Background thread: captures webcam, runs detection, stores results."""
+    global _latest, _latest_preview, _cam_active
+
+    # Try multiple backends on Windows (DSHOW is fastest, MSMF is fallback)
+    cap = None
+    for backend_name, backend in [("DSHOW", cv2.CAP_DSHOW), ("MSMF", cv2.CAP_MSMF), ("ANY", cv2.CAP_ANY)]:
+        log.info("Trying webcam with backend: %s", backend_name)
+        cap = cv2.VideoCapture(0, backend)
+        if cap.isOpened():
+            log.info("Webcam opened with backend: %s", backend_name)
+            break
+        cap.release()
+        cap = None
+
+    if cap is None:
+        log.error("Could not open webcam with any backend")
+        return
+
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    _cam_active = True
+    log.info("Webcam resolution: %.0fx%.0f",
+             cap.get(cv2.CAP_PROP_FRAME_WIDTH),
+             cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+    frame_n = 0
+    while _cam_active:
+        ret, frame = cap.read()
+        if not ret:
+            time.sleep(0.01)
+            continue
+
+        frame_n += 1
+        h, w = frame.shape[:2]
+
+        # Mirror horizontally for natural feel
+        frame = cv2.flip(frame, 1)
+
+        # Run face detection
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+        result = detector.detect(mp_image)
+
+        # Build result dict
+        if result.detections:
+            det = result.detections[0]
+            kps = det.keypoints
+            right_eye, left_eye = kps[0], kps[1]
+            eye_cx = (left_eye.x + right_eye.x) / 2
+            eye_cy = (left_eye.y + right_eye.y) / 2
+            bb = det.bounding_box
+            face_w = bb.width / w
+            face_h = bb.height / h
+            kp_list = [[round(k.x, 4), round(k.y, 4)] for k in kps]
+
+            data = {
+                "detected": True,
+                "x": round(eye_cx, 4),
+                "y": round(eye_cy, 4),
+                "z": round(face_w, 4),
+                "bb": [round(bb.origin_x / w, 4), round(bb.origin_y / h, 4),
+                       round(face_w, 4), round(face_h, 4)],
+                "kps": kp_list,
+                "score": round(det.categories[0].score, 3),
+                "frame": frame_n,
+            }
+
+            # Draw annotations on preview
+            preview = cv2.resize(frame, (PREVIEW_W, PREVIEW_H))
+            sx, sy = PREVIEW_W / w, PREVIEW_H / h
+            # Bounding box
+            bx = int(bb.origin_x * sx)
+            by = int(bb.origin_y * sy)
+            bw = int(bb.width * sx)
+            bh = int(bb.height * sy)
+            cv2.rectangle(preview, (bx, by), (bx + bw, by + bh), (248, 189, 56), 2)
+            cv2.putText(preview, f"{det.categories[0].score:.0%}",
+                        (bx, by - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (248, 189, 56), 1)
+
+            # Keypoints
+            for i, kp in enumerate(kps):
+                px = int(kp.x * PREVIEW_W)
+                py = int(kp.y * PREVIEW_H)
+                cv2.circle(preview, (px, py), 4, KP_COLORS[i], -1)
+
+            # Eye center crosshair
+            ecx = int(eye_cx * PREVIEW_W)
+            ecy = int(eye_cy * PREVIEW_H)
+            cv2.drawMarker(preview, (ecx, ecy), (94, 234, 212),
+                           cv2.MARKER_CROSS, 16, 2)
+        else:
+            data = {"detected": False, "frame": frame_n, "res": [w, h]}
+            preview = cv2.resize(frame, (PREVIEW_W, PREVIEW_H))
+            cv2.putText(preview, "No face", (10, 25),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (248, 113, 113), 2)
+
+        # Encode preview
+        _, jpg = cv2.imencode(".jpg", preview, [cv2.IMWRITE_JPEG_QUALITY, 70])
+
+        with _lock:
+            _latest = data
+            _latest_preview = jpg.tobytes()
+
+        if frame_n % 60 == 0:
+            log.info("Frame %d: detected=%s", frame_n, data["detected"])
+
+    cap.release()
+    log.info("Webcam released")
+
+
+# Start capture thread on app startup
+@app.on_event("startup")
+async def startup():
+    t = threading.Thread(target=_capture_loop, daemon=True)
+    t.start()
+    log.info("Capture thread started")
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    global _cam_active
+    _cam_active = False
+
+
+# ---------------------------------------------------------------------------
+# WebSocket endpoint -- streams tracking data + preview at ~30fps
+# ---------------------------------------------------------------------------
+@app.websocket("/ws")
+async def ws_endpoint(ws: WebSocket):
+    await ws.accept()
+    log.info("WebSocket connected")
+    try:
+        while True:
+            with _lock:
+                data = _latest.copy()
+                preview_bytes = _latest_preview
+
+            # Send tracking JSON
+            await ws.send_text(json.dumps(data))
+
+            # Send preview frame as base64 data URL in a second text message
+            if preview_bytes:
+                b64 = base64.b64encode(preview_bytes).decode("ascii")
+                await ws.send_text(json.dumps({"_preview": f"data:image/jpeg;base64,{b64}"}))
+
+            await asyncio.sleep(1 / 30)  # ~30fps
+    except WebSocketDisconnect:
+        log.info("WebSocket disconnected")
+    except Exception as e:
+        log.error("WebSocket error: %s", e)
+
+
+# ---------------------------------------------------------------------------
+# Static file serving
+# ---------------------------------------------------------------------------
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/")
+async def index():
+    return FileResponse("static/index.html")
