@@ -471,7 +471,7 @@ fScene.add(cfg, "showMarker").name("Show Origin Marker").onChange(val => {
 fScene.add(cfg, "showFog").name("Show Fog").onChange(val => {
   scene.fog.density = val ? 0.04 : 0;
 });
-fScene.add(cfg, "modelSizeMeters", 0.1, 100, 0.1).name("Model Size (m)").onChange(applyModelSize);
+fScene.add(cfg, "modelSizeMeters", 0.01, 100, 0.01).name("Model Size (m)").onChange(applyModelSize);
 fScene.add(cfg, "autoFitCamera").name("Auto-Fit Camera").onChange(val => { if(val) applyModelSize(); });
 cameraCenterYCtrl = addReset(fScene.add(cfg, "cameraCenterY", -10, 20, 0.1).name("Camera Center Y"), 1.0);
 addReset(fScene.add(cfg, "scenePosX", -20, 20, 0.1).name("Position X").listen(), 0);
@@ -659,7 +659,7 @@ const fParallax = gui.addFolder("Parallax Settings");
 addReset(fParallax.add(cfg, "sensX", 0.5, 15, 0.5).name("Sens X"), 6);
 addReset(fParallax.add(cfg, "sensY", 0.5, 15, 0.5).name("Sens Y"), 4);
 addReset(fParallax.add(cfg, "sensZ", 0.5, 10, 0.5).name("Sens Z"), 3);
-baseDistCtrl = addReset(fParallax.add(cfg, "baseDist", 0.1, 50, 0.1).name("Base Distance"), 5);
+baseDistCtrl = addReset(fParallax.add(cfg, "baseDist", 0.01, 50, 0.01).name("Base Distance"), 5);
 
 const fFrustum = gui.addFolder("Frustum Physical Setup");
 monitorWidthCtrl = addReset(fFrustum.add(cfg, "monitorWidthCm", 10, 200, 0.1).name("Monitor Width (cm)").onChange(onResize), 55.5);
@@ -703,6 +703,44 @@ fDebug.add(cfg, "trackerMode", ["detector", "mesh"]).name("Tracker").onChange(as
     console.error("[Tracker] switch failed:", e);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Mouse Interaction (Click & Drag to Rotate Y)
+// ---------------------------------------------------------------------------
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+let isDraggingModel = false;
+let previousMouseX = 0;
+
+canvas.addEventListener("mousedown", (e) => {
+  if (!currentLoadedScene) return;
+
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+  raycaster.setFromCamera(mouse, camera);
+
+  const intersects = raycaster.intersectObject(currentLoadedScene, true);
+  if (intersects.length > 0) {
+    isDraggingModel = true;
+    previousMouseX = e.clientX;
+  }
+});
+
+canvas.addEventListener("mousemove", (e) => {
+  if (!isDraggingModel) return;
+  const deltaX = e.clientX - previousMouseX;
+  previousMouseX = e.clientX;
+
+  cfg.sceneRotY += deltaX * 0.5;
+  if (cfg.sceneRotY > 180) cfg.sceneRotY -= 360;
+  if (cfg.sceneRotY < -180) cfg.sceneRotY += 360;
+});
+
+const endDrag = () => { isDraggingModel = false; };
+canvas.addEventListener("mouseup", endDrag);
+canvas.addEventListener("mouseleave", endDrag);
 
 // ---------------------------------------------------------------------------
 // Render loop

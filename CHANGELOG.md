@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.8.0] - REQ-010 Raycaster Interactivity & Scale Tuning
+### Added
+- **Click-and-Drag Rotation**: Embedded a `THREE.Raycaster` interaction pipeline natively mapping mouse clicks against loaded 3D meshes, allowing direct Y-Axis rotation mapping when users drag across imported assets physically.
+- **Fractional Scale Precision**: Dropped internal and user-facing coordinate boundaries for Model Size and Base Distance thresholds, unlocking true microscopic positioning (down to 1cm scales `0.01`).
+
 ## [1.7.0] - REQ-009 Absolute Local Asset Loading
 ### Added
 - **Native File Picking**: Introduced "Open Local Model" in `lil-gui` to natively invoke OS-level file dialogs (`tkinter`) directly from the browser allowing selection of arbitrary models anywhere on disk.

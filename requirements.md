@@ -70,6 +70,10 @@
 3. Implement a `Copy Picked to Assets` toggle ensuring users can selectively persist external models and their relative generic textures (`.mtl, .png, .jpg`) directly into `assets/scenes/` folders.
 4. Update `GET /api/scenes` endpoint and UI dropdown to natively expose all valid 3D models embedded within directories instead of enforcing a 1-file-per-folder limit.
 
+## REQ-010: Model Interactivity & Scale Limits (2026-03-27)
+1. Uncap spatial scalar restrictions to support microscopic (0.01) scene mapping, reducing arbitrary lower limits in user-facing controls (`Base Distance`, `Model Size`).
+2. Map physical Mouse events into a direct `Raycaster` injection intersecting specifically against loaded 3D models to allow natural Y-axis rotation by clicking and dragging directly on the viewport object.
+
 ## Backlog
 1. Integration mapping AI-generated pipelines (e.g., Diffusers) to the 3D scene for dynamic loading and generation.
 
