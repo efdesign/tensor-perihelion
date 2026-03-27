@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.9.0] - REQ-011 Dynamic Illumination Shadows
+### Added
+- **Global Shadow Toggle**: Added a master `Enable Shadows` toggle dynamically wired to trigger seamless WebGL material recompilations and selectively drop or render shadow maps instantly.
+- **Unified HDR Casting**: Implemented a specialized `DirectionalLight` overlay locked exclusively to `HDR` lighting mode. This ensures scenes lit purely by environmental IBLs map realistic physical cast-shadows onto the floor without compromising the environmental aesthetic.
+- **Floor Shadow Resolution**: Re-verified floor meshes (`customFloor`) are hardcoded to intercept `receiveShadow` mappings universally across all imported geometries.
+
 ## [1.8.0] - REQ-010 Raycaster Interactivity & Scale Tuning
 ### Added
 - **Visual Selection State**: Embedded a `THREE.BoxHelper` connected to the native raycaster. Clicking a 3D model now draws a dynamic bounding box indicating active selection; clicking anywhere else natively dismisses it. 

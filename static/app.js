@@ -12,6 +12,7 @@ const cfg = {
   projMode:     "frustum",
 
   lightType:    "hdr",
+  enableShadows: true,
   envColor:     0x8a8f99,
   groundColor:  0x8a8f99,
   lightColor:   0xffeedd,
@@ -202,6 +203,22 @@ spotLight.target.position.set(0, 0, -2);
 spotLight.castShadow = true;
 scene.add(spotLight);
 scene.add(spotLight.target);
+
+const hdrShadowLight = new THREE.DirectionalLight(0xffffff, 1.0);
+hdrShadowLight.position.set(0, 10, 0);
+hdrShadowLight.target.position.set(0, 0, 0);
+hdrShadowLight.castShadow = true;
+hdrShadowLight.shadow.mapSize.set(2048, 2048);
+hdrShadowLight.shadow.bias = -0.0005;
+hdrShadowLight.shadow.camera.near = 0.1;
+hdrShadowLight.shadow.camera.far = 30;
+const d = 10;
+hdrShadowLight.shadow.camera.left = -d;
+hdrShadowLight.shadow.camera.right = d;
+hdrShadowLight.shadow.camera.top = d;
+hdrShadowLight.shadow.camera.bottom = -d;
+scene.add(hdrShadowLight);
+scene.add(hdrShadowLight.target);
 
 // ---------------------------------------------------------------------------
 // Camera tracking state
@@ -510,6 +527,22 @@ const cHdrInt = fLight.add(cfg, "hdrInt", 0, 5, 0.1).name("HDR Intensity").onCha
   scene.environmentIntensity = val;
 });
 
+fLight.add(cfg, "enableShadows").name("Enable Shadows").onChange(updateShadows);
+
+function updateShadows() {
+  const s = cfg.enableShadows;
+  renderer.shadowMap.enabled = s;
+  pointLight.castShadow = s;
+  spotLight.castShadow = s;
+  hdrShadowLight.castShadow = s;
+  
+  scene.traverse(child => {
+    if (child.isMesh && child.material) {
+      child.material.needsUpdate = true;
+    }
+  });
+}
+
 function updateLightType(val) {
   if (val === "point") {
     cPointColor.show();
@@ -518,6 +551,7 @@ function updateLightType(val) {
     scene.environment = null;
     pointLight.visible = true;
     spotLight.visible = true;
+    hdrShadowLight.visible = false;
   } else {
     cPointColor.hide();
     cPointInt.hide();
@@ -526,7 +560,9 @@ function updateLightType(val) {
     scene.environmentIntensity = cfg.hdrInt;
     pointLight.visible = false;
     spotLight.visible = false;
+    hdrShadowLight.visible = true;
   }
+  updateShadows();
 }
 updateLightType(cfg.lightType);
 

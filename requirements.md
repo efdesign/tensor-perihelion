@@ -76,6 +76,11 @@
 3. Automatically render a `THREE.BoxHelper` enclosing the 3D model when clicked, creating a tangible 'selected' state. Remove it when clicking empty space.
 4. Change default startup configurations to hide the Origin Marker and boot directly into `Face Mesh` tracking by default.
 
+## REQ-011: Dynamic Illumination Shadows (2026-03-27)
+1. Guarantee universal shadow casting explicitly from all loaded Models down onto the physical floor planes.
+2. Provide a top-level GUI toggle (`Enable Shadows`) enabling users to kill or initialize shadows physically.
+3. Resolve limitations with HDR Global Illumination mapping by inserting a synchronized overhead pseudo-sun `DirectionalLight` to accurately cast shadows on behalf of the environment without washing out reflections.
+
 ## Backlog
 1. Integration mapping AI-generated pipelines (e.g., Diffusers) to the 3D scene for dynamic loading and generation.
 
