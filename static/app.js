@@ -61,6 +61,7 @@ const cfg = {
     if (window.groundColorCtrl) window.groundColorCtrl.updateDisplay();
     if (window.updateGroundColor) window.updateGroundColor();
   },
+  copyToAssets: false,
   resetNeutral() { neutralX = lastRawX; neutralY = lastRawY; neutralZ = lastRawZ; },
   resetSceneTransform() { 
     cfg.sceneRotX = 0; cfg.sceneRotY = 0; cfg.sceneRotZ = 0; 
@@ -413,6 +414,50 @@ const fScene = gui.addFolder("Scene");
 sceneController = fScene.add(cfg, "scene", ["none", "default"]).name("Select Scene").onChange(val => {
   loadScene(val);
 });
+fScene.add(cfg, "copyToAssets").name("Copy Picked to Assets");
+fScene.add({ openLocal: async () => {
+  try {
+    statusEl.textContent = "Waiting for file dialog...";
+    const res = await fetch("/api/pick_file");
+    const data = await res.json();
+    if (data.error) {
+      statusEl.textContent = data.error;
+      return;
+    }
+    
+    if (cfg.copyToAssets) {
+      statusEl.textContent = "Copying files...";
+      const importRes = await fetch("/api/import_scene", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: data.path })
+      });
+      const importData = await importRes.json();
+      if (importData.success) {
+        await fetchScenes();
+        sceneController = sceneController.options(["none", "default", ...scenesList.map(s => s.id)]);
+        sceneController.setValue(importData.scene_id);
+      }
+    } else {
+      const fakeId = "local:" + data.filename;
+      let safeFolder = data.folder.replace(/\\/g, '/');
+      const tempEntry = {
+        id: fakeId, model: data.filename, mtl: data.mtl, folder: data.folder, basePath: `/api/local_file/${safeFolder}/`
+      };
+      
+      let existingIdx = scenesList.findIndex(s => s.id === fakeId);
+      if (existingIdx >= 0) scenesList[existingIdx] = tempEntry;
+      else scenesList.push(tempEntry);
+      
+      const opts = ["none", "default", ...scenesList.map(s => s.id)];
+      sceneController = sceneController.options(opts);
+      sceneController.setValue(fakeId);
+    }
+  } catch(e) {
+    statusEl.textContent = "Local load failed";
+    console.error(e);
+  }
+}}, "openLocal").name("Open Local Model");
+
 fScene.add(cfg, "useMaterials").name("Use Materials").onChange(() => {
   if (cfg.scene !== "default" && cfg.scene !== "none") loadScene(cfg.scene);
 });
@@ -522,12 +567,12 @@ function loadScene(sceneId) {
   const sceneData = scenesList.find(s => s.id === sceneId);
   if (!sceneData) return;
 
-  statusEl.textContent = `Loading ${sceneId}...`;
+  statusEl.textContent = `Loading ${sceneData.model}...`;
   statusEl.className = "ok";
 
-  const basePath = `/assets/scenes/${sceneData.id}/`;
-  const isObj = sceneData.model.endsWith('.obj');
-  const isGlb = sceneData.model.endsWith('.glb') || sceneData.model.endsWith('.gltf');
+  const basePath = sceneData.basePath;
+  const isObj = sceneData.model.toLowerCase().endsWith('.obj');
+  const isGlb = sceneData.model.toLowerCase().endsWith('.glb') || sceneData.model.toLowerCase().endsWith('.gltf');
 
   if (isObj) {
     if (sceneData.mtl && cfg.useMaterials) {

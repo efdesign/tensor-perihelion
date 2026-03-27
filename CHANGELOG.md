@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.7.0] - REQ-009 Absolute Local Asset Loading
+### Added
+- **Native File Picking**: Introduced "Open Local Model" in `lil-gui` to natively invoke OS-level file dialogs (`tkinter`) directly from the browser allowing selection of arbitrary models anywhere on disk.
+- **Dynamic File Serving**: The backend dynamically maps and serves arbitrary root directories to `Three.js` (via `/api/local_file/{path}`), granting WebGL loaders instant access to heavy off-disk assets without duplicating files.
+- **Copy Toggle**: Optional UI toggle `Copy Picked to Assets` allows users to permanently persist selected scenes, safely cloning core 3D files (`.obj, .mtl, .gltf, .glb, .bin, .jpg, .png`) into `/assets/scenes/`.
+- **Directory Mass-Indexing**: Overhauled internal scene discovery logic; folders containing multiple valid 3D models now successfully expose every enclosed model sequentially into the UI instead of arbitrarily isolating one.
+
 ## [1.6.0] - REQ-008 MediaPipe Face Mesh, Clamping, and Seamless Floor
 ### Added
 - **Face Mesh Integration**: Upgraded Python backend to support `mediapipe.solutions.face_mesh` for 468-landmark precision tracking (using the irises for exact eye-center tracking and inter-ocular distance for depth), dramatically improving sub-pixel jitter.

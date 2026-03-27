@@ -64,6 +64,12 @@
 4. Add manual user-controlled Ground Color.
 5. Add a button to sync/link Ground Color with Environment Color for a "seamless background" approach while retaining object shadow-casting properties.
 
+## REQ-009: Local External Asset Loading (2026-03-27)
+1. Provide a native "Open Local Model" button in the GUI interacting with standard OS file dialogs (via `tkinter` on the Python backend) to select `.obj`, `.glb`, or `.gltf` anywhere on disk.
+2. By default, mount and parse selected external directories dynamically (`/api/local_file/`) so large external multi-texture models load instantly without copying.
+3. Implement a `Copy Picked to Assets` toggle ensuring users can selectively persist external models and their relative generic textures (`.mtl, .png, .jpg`) directly into `assets/scenes/` folders.
+4. Update `GET /api/scenes` endpoint and UI dropdown to natively expose all valid 3D models embedded within directories instead of enforcing a 1-file-per-folder limit.
+
 ## Backlog
 1. Integration mapping AI-generated pipelines (e.g., Diffusers) to the 3D scene for dynamic loading and generation.
 

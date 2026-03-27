@@ -300,15 +300,88 @@ def get_scenes():
         path = os.path.join(scenes_dir, d)
         if os.path.isdir(path):
             files = os.listdir(path)
-            model_file = next((f for f in files if f.endswith(('.gltf', '.glb', '.obj'))), None)
-            mtl_file = next((f for f in files if f.endswith('.mtl')), None)
-            if model_file:
-                scenes.append({
-                    "id": d,
-                    "model": model_file,
-                    "mtl": mtl_file
-                })
+            for f in files:
+                if f.lower().endswith(('.gltf', '.glb', '.obj')):
+                    mtl_file = next((m for m in files if m.lower().endswith('.mtl')), None)
+                    scenes.append({
+                        "id": f"{d}/{f}",
+                        "model": f,
+                        "mtl": mtl_file,
+                        "folder": d,
+                        "basePath": f"/assets/scenes/{d}/"
+                    })
     return scenes
+
+
+@app.get("/api/pick_file")
+def pick_file():
+    import tkinter as tk
+    from tkinter import filedialog
+    root = tk.Tk()
+    root.attributes('-topmost', True)
+    root.withdraw()
+    path = filedialog.askopenfilename(
+        title="Select 3D Model",
+        filetypes=[("3D Models", "*.obj;*.gltf;*.glb"), ("All Files", "*.*")]
+    )
+    root.destroy()
+    if not path:
+        return {"error": "No file selected"}
+    
+    # Normalize slashes
+    path = path.replace("\\", "/")
+    folder = os.path.dirname(path)
+    filename = os.path.basename(path)
+    
+    mtl_file = None
+    if path.lower().endswith('.obj'):
+        for f in os.listdir(folder):
+            if f.lower().endswith('.mtl'):
+                mtl_file = f
+                break
+                
+    return {"path": path, "folder": folder, "filename": filename, "mtl": mtl_file}
+
+
+from pydantic import BaseModel
+class ImportReq(BaseModel):
+    path: str
+
+@app.post("/api/import_scene")
+def import_scene(req: ImportReq):
+    import shutil
+    if not os.path.exists(req.path):
+        return {"error": "File not found"}
+        
+    src_folder = os.path.dirname(req.path)
+    folder_name = os.path.basename(src_folder)
+    dest_dir = os.path.join("assets", "scenes", folder_name)
+    if not os.path.exists(dest_dir):
+        os.makedirs(dest_dir)
+        
+    safe_exts = {'.obj', '.mtl', '.gltf', '.glb', '.bin', '.png', '.jpg', '.jpeg'}
+    for f in os.listdir(src_folder):
+        ext = os.path.splitext(f)[1].lower()
+        if ext in safe_exts:
+            src_file = os.path.join(src_folder, f)
+            if os.path.isfile(src_file):
+                shutil.copy2(src_file, dest_dir)
+                
+    new_id = f"{folder_name}/{os.path.basename(req.path)}"
+    return {"success": True, "scene_id": new_id}
+
+
+@app.get("/api/local_file/{full_path:path}")
+def serve_local_file(full_path: str):
+    # Handle if FastAPI missed the C: slash prefix or if there's arbitrary URL paths
+    if not os.path.exists(full_path):
+        alt_path = "/" + full_path
+        if os.path.exists(alt_path):
+            full_path = alt_path
+            
+    if os.path.exists(full_path):
+        return FileResponse(full_path)
+    return {"error": f"File not found: {full_path}"}
 
 
 @app.get("/api/tracker")
