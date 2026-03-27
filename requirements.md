@@ -41,4 +41,9 @@
 
 1. Add environment color control (affects scene background and fog)
 2. Add main light color control
-3. Add main light intensity control
+## REQ-006: Advanced Lighting & HDR (2026-03-27)
+**Branch**: REQ-006-advanced-lighting
+
+1. Support dropdown toggle between "Point Light" setup and "Skylight HDR" (environment logic).
+2. Generate synthetic HDR RoomEnvironment for physically accurate PBR lighting.
+3. Automatically show/hide relevant light settings in GUI depending on the light type selected.

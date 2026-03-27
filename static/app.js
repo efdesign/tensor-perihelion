@@ -10,6 +10,10 @@ const cfg = {
   scene:        "default",
   projMode:     "parallax",
 
+  envColor:     0x0e1117,
+  lightColor:   0xffeedd,
+  lightInt:     40,
+
   sceneRotX:    0,
   sceneRotY:    0,
   sceneRotZ:    0,
@@ -59,8 +63,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 
 const scene  = new THREE.Scene();
-scene.background = new THREE.Color(0x0e1117);
-scene.fog = new THREE.FogExp2(0x0e1117, 0.04);
+scene.background = new THREE.Color(cfg.envColor);
+scene.fog = new THREE.FogExp2(cfg.envColor, 0.04);
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
 camera.position.set(0, 1.5, cfg.baseDist);
@@ -132,7 +136,7 @@ defaultSceneGroup.add(grid);
 // --- Lights ---
 scene.add(new THREE.AmbientLight(0x8899bb, 0.4));
 
-const pointLight = new THREE.PointLight(0xffeedd, 40, 20);
+const pointLight = new THREE.PointLight(cfg.lightColor, cfg.lightInt, 20);
 pointLight.position.set(0, roomH - 0.5, -1);
 pointLight.castShadow = true;
 pointLight.shadow.mapSize.set(1024, 1024);
@@ -284,6 +288,18 @@ fScene.add(cfg, "sceneRotX", -Math.PI, Math.PI, 0.01).name("Rotate X").listen();
 fScene.add(cfg, "sceneRotY", -Math.PI, Math.PI, 0.01).name("Rotate Y").listen();
 fScene.add(cfg, "sceneRotZ", -Math.PI, Math.PI, 0.01).name("Rotate Z").listen();
 fScene.add(cfg, "resetSceneTransform").name("Reset Transform");
+
+const fLight = gui.addFolder("Lighting");
+fLight.addColor(cfg, "envColor").name("Env Color").onChange(val => {
+  scene.background.set(val);
+  scene.fog.color.set(val);
+});
+fLight.addColor(cfg, "lightColor").name("Light Color").onChange(val => {
+  pointLight.color.set(val);
+});
+fLight.add(cfg, "lightInt", 0, 150, 1).name("Light Intensity").onChange(val => {
+  pointLight.intensity = val;
+});
 
 async function fetchScenes() {
   try {

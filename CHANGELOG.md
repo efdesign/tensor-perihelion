@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.3.0] - REQ-005 Basic Lighting Controls
+### Added
+- Real-time environment background and fog color mapping via GUI controls.
+- Point Light intensity and color adjustment settings exposed to lil-gui dynamically.
+
 ## [1.2.0] - REQ-003 & REQ-004 Transform and Projections
 ### Added
 - Unified `worldGroup` wrapper allowing global translation (X/Y/Z) and rotation of the loaded scenes separately from the optical tracking space.
