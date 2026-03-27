@@ -33,12 +33,31 @@ options = vision.FaceDetectorOptions(
 detector = vision.FaceDetector.create_from_options(options)
 
 # ---------------------------------------------------------------------------
+# MediaPipe Face Mesh (468 landmarks, Solutions API)
+# ---------------------------------------------------------------------------
+mp_face_mesh = mp.solutions.face_mesh
+face_mesh = mp_face_mesh.FaceMesh(
+    static_image_mode=False,
+    max_num_faces=1,
+    refine_landmarks=True,  # enables iris landmarks (468-477)
+    min_detection_confidence=0.4,
+    min_tracking_confidence=0.4,
+)
+
+# Landmark indices for eye tracking
+LEFT_IRIS = [473, 474, 475, 476, 477]
+RIGHT_IRIS = [468, 469, 470, 471, 472]
+LEFT_EYE_OUTER = 263
+RIGHT_EYE_OUTER = 33
+
+# ---------------------------------------------------------------------------
 # Shared state from capture thread
 # ---------------------------------------------------------------------------
 _lock = threading.Lock()
 _latest: dict = {"detected": False, "frame": 0}
 _latest_preview: bytes = b""  # JPEG bytes of annotated frame
 _cam_active = False
+_tracker_mode = "detector"  # "detector" or "mesh"
 
 PREVIEW_W, PREVIEW_H = 320, 240
 KP_COLORS = [
@@ -91,63 +110,115 @@ def _capture_loop():
         # Mirror horizontally for natural feel
         frame = cv2.flip(frame, 1)
 
-        # Run face detection
+        # Run face detection based on active tracker mode
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-        result = detector.detect(mp_image)
 
-        # Build result dict
-        if result.detections:
-            det = result.detections[0]
-            kps = det.keypoints
-            right_eye, left_eye = kps[0], kps[1]
-            eye_cx = (left_eye.x + right_eye.x) / 2
-            eye_cy = (left_eye.y + right_eye.y) / 2
-            bb = det.bounding_box
-            face_w = bb.width / w
-            face_h = bb.height / h
-            kp_list = [[round(k.x, 4), round(k.y, 4)] for k in kps]
+        if _tracker_mode == "mesh":
+            rgb.flags.writeable = False
+            mesh_results = face_mesh.process(rgb)
+            rgb.flags.writeable = True
 
-            data = {
-                "detected": True,
-                "x": round(eye_cx, 4),
-                "y": round(eye_cy, 4),
-                "z": round(face_w, 4),
-                "bb": [round(bb.origin_x / w, 4), round(bb.origin_y / h, 4),
-                       round(face_w, 4), round(face_h, 4)],
-                "kps": kp_list,
-                "score": round(det.categories[0].score, 3),
-                "frame": frame_n,
-            }
+            if mesh_results.multi_face_landmarks:
+                landmarks = mesh_results.multi_face_landmarks[0].landmark
 
-            # Draw annotations on preview
-            preview = cv2.resize(frame, (PREVIEW_W, PREVIEW_H))
-            sx, sy = PREVIEW_W / w, PREVIEW_H / h
-            # Bounding box
-            bx = int(bb.origin_x * sx)
-            by = int(bb.origin_y * sy)
-            bw = int(bb.width * sx)
-            bh = int(bb.height * sy)
-            cv2.rectangle(preview, (bx, by), (bx + bw, by + bh), (248, 189, 56), 2)
-            cv2.putText(preview, f"{det.categories[0].score:.0%}",
-                        (bx, by - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (248, 189, 56), 1)
+                # Iris center (average of iris landmarks)
+                l_iris_x = sum(landmarks[i].x for i in LEFT_IRIS) / len(LEFT_IRIS)
+                l_iris_y = sum(landmarks[i].y for i in LEFT_IRIS) / len(LEFT_IRIS)
+                r_iris_x = sum(landmarks[i].x for i in RIGHT_IRIS) / len(RIGHT_IRIS)
+                r_iris_y = sum(landmarks[i].y for i in RIGHT_IRIS) / len(RIGHT_IRIS)
 
-            # Keypoints
-            for i, kp in enumerate(kps):
-                px = int(kp.x * PREVIEW_W)
-                py = int(kp.y * PREVIEW_H)
-                cv2.circle(preview, (px, py), 4, KP_COLORS[i], -1)
+                eye_cx = (l_iris_x + r_iris_x) / 2
+                eye_cy = (l_iris_y + r_iris_y) / 2
 
-            # Eye center crosshair
-            ecx = int(eye_cx * PREVIEW_W)
-            ecy = int(eye_cy * PREVIEW_H)
-            cv2.drawMarker(preview, (ecx, ecy), (94, 234, 212),
-                           cv2.MARKER_CROSS, 16, 2)
+                # Inter-ocular distance as depth proxy
+                lo = landmarks[LEFT_EYE_OUTER]
+                ro = landmarks[RIGHT_EYE_OUTER]
+                iod = ((lo.x - ro.x) ** 2 + (lo.y - ro.y) ** 2) ** 0.5
+
+                data = {
+                    "detected": True,
+                    "x": round(eye_cx, 4),
+                    "y": round(eye_cy, 4),
+                    "z": round(iod, 4),
+                    "bb": [0, 0, 0, 0],
+                    "kps": [[round(l_iris_x, 4), round(l_iris_y, 4)],
+                            [round(r_iris_x, 4), round(r_iris_y, 4)]],
+                    "score": 0.99,
+                    "frame": frame_n,
+                    "tracker": "mesh",
+                }
+
+                # Draw annotations
+                preview = cv2.resize(frame, (PREVIEW_W, PREVIEW_H))
+                for idx in LEFT_IRIS + RIGHT_IRIS:
+                    px = int(landmarks[idx].x * PREVIEW_W)
+                    py = int(landmarks[idx].y * PREVIEW_H)
+                    cv2.circle(preview, (px, py), 2, (56, 189, 248), -1)
+                ecx = int(eye_cx * PREVIEW_W)
+                ecy = int(eye_cy * PREVIEW_H)
+                cv2.drawMarker(preview, (ecx, ecy), (94, 234, 212),
+                               cv2.MARKER_CROSS, 16, 2)
+                cv2.putText(preview, "MESH", (PREVIEW_W - 55, 18),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.45, (56, 189, 248), 1)
+            else:
+                data = {"detected": False, "frame": frame_n, "res": [w, h], "tracker": "mesh"}
+                preview = cv2.resize(frame, (PREVIEW_W, PREVIEW_H))
+                cv2.putText(preview, "No face (mesh)", (10, 25),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (248, 113, 113), 2)
         else:
-            data = {"detected": False, "frame": frame_n, "res": [w, h]}
-            preview = cv2.resize(frame, (PREVIEW_W, PREVIEW_H))
-            cv2.putText(preview, "No face", (10, 25),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (248, 113, 113), 2)
+            # Face Detector mode (original logic)
+            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            result = detector.detect(mp_image)
+
+            if result.detections:
+                det = result.detections[0]
+                kps = det.keypoints
+                right_eye, left_eye = kps[0], kps[1]
+                eye_cx = (left_eye.x + right_eye.x) / 2
+                eye_cy = (left_eye.y + right_eye.y) / 2
+                bb = det.bounding_box
+                face_w = bb.width / w
+                face_h = bb.height / h
+                kp_list = [[round(k.x, 4), round(k.y, 4)] for k in kps]
+
+                data = {
+                    "detected": True,
+                    "x": round(eye_cx, 4),
+                    "y": round(eye_cy, 4),
+                    "z": round(face_w, 4),
+                    "bb": [round(bb.origin_x / w, 4), round(bb.origin_y / h, 4),
+                           round(face_w, 4), round(face_h, 4)],
+                    "kps": kp_list,
+                    "score": round(det.categories[0].score, 3),
+                    "frame": frame_n,
+                    "tracker": "detector",
+                }
+
+                # Draw annotations on preview
+                preview = cv2.resize(frame, (PREVIEW_W, PREVIEW_H))
+                sx, sy = PREVIEW_W / w, PREVIEW_H / h
+                bx = int(bb.origin_x * sx)
+                by = int(bb.origin_y * sy)
+                bw = int(bb.width * sx)
+                bh = int(bb.height * sy)
+                cv2.rectangle(preview, (bx, by), (bx + bw, by + bh), (248, 189, 56), 2)
+                cv2.putText(preview, f"{det.categories[0].score:.0%}",
+                            (bx, by - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (248, 189, 56), 1)
+
+                for i, kp in enumerate(kps):
+                    px = int(kp.x * PREVIEW_W)
+                    py = int(kp.y * PREVIEW_H)
+                    cv2.circle(preview, (px, py), 4, KP_COLORS[i], -1)
+
+                ecx = int(eye_cx * PREVIEW_W)
+                ecy = int(eye_cy * PREVIEW_H)
+                cv2.drawMarker(preview, (ecx, ecy), (94, 234, 212),
+                               cv2.MARKER_CROSS, 16, 2)
+            else:
+                data = {"detected": False, "frame": frame_n, "res": [w, h], "tracker": "detector"}
+                preview = cv2.resize(frame, (PREVIEW_W, PREVIEW_H))
+                cv2.putText(preview, "No face", (10, 25),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.7, (248, 113, 113), 2)
 
         # Encode preview
         _, jpg = cv2.imencode(".jpg", preview, [cv2.IMWRITE_JPEG_QUALITY, 70])
@@ -235,6 +306,27 @@ def get_scenes():
                 })
     return scenes
 
+
+@app.get("/api/tracker")
+def get_tracker():
+    return {"mode": _tracker_mode}
+
+
+from fastapi import Request as FastAPIRequest
+
+@app.post("/api/tracker")
+async def set_tracker_mode(request: FastAPIRequest):
+    global _tracker_mode
+    body = await request.json()
+    mode = body.get("mode", "detector")
+    if mode in ("detector", "mesh"):
+        _tracker_mode = mode
+        log.info("Tracker mode switched to: %s", mode)
+        return {"mode": _tracker_mode}
+    return {"error": "Invalid mode. Use 'detector' or 'mesh'."}
+
+
 @app.get("/")
 async def index():
     return FileResponse("static/index.html")
+

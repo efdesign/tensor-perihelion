@@ -51,17 +51,6 @@ All notable changes to this project will be documented in this file.
 - PiP (picture-in-picture) overlay showing annotated camera feed with bounding box, keypoints, and eye center crosshair
 - Live JSON tracking data display panel
 - lil-gui controls panel with adjustable offset X/Y, sensitivity X/Y/Z, smoothing, base distance, and neutral position reset
-## References / Documentation
-
-### Inspiration & Research
-- [icurtis1/off-axis-sneaker](https://github.com/icurtis1/off-axis-sneaker) - Web-based off-axis parallax viewer using MediaPipe Face Mesh + Three.js (React/TypeScript)
-- [ethanproia/perspective-tracking](https://github.com/ethanproia/perspective-tracking) - Unity HDRP true off-axis frustum projection using Kinect V2 depth sensing
-- Johnny Chung Lee, "Head Tracking for Desktop VR Displays using the Wii Remote" (2007) - [Project Page](http://johnnylee.net/projects/wii/) - The foundational research for head-coupled perspective / "window into a world" illusion
-
-### ComfyUI Ecosystem
-- [ComfyUI Technical Documentation](https://docs.comfy.org/custom-nodes/overview)
-- [ComfyUI Main Repository](https://github.com/comfyanonymous/ComfyUI)
-- [ComfyUI Frontend Repository](https://github.com/Comfy-Org/ComfyUI_frontend)
 - Fullscreen enter/exit toggle button
 - Dark theme with glassmorphism UI elements
 - Hot reload support via uvicorn --reload (both Python and static files)
@@ -72,3 +61,10 @@ All notable changes to this project will be documented in this file.
 - Frontend: vanilla HTML/JS/CSS + Three.js r170 + lil-gui (CDN, no build step)
 - Communication: WebSocket (server pushes tracking JSON + base64 JPEG preview)
 - Camera captured server-side to avoid browser permission issues and black-frame bugs
+
+## References / Documentation
+
+### Inspiration & Research
+- [icurtis1/off-axis-sneaker](https://github.com/icurtis1/off-axis-sneaker) - Web-based off-axis parallax viewer using MediaPipe Face Mesh + Three.js (React/TypeScript)
+- [ethanproia/perspective-tracking](https://github.com/ethanproia/perspective-tracking) - Unity HDRP true off-axis frustum projection using Kinect V2 depth sensing
+- Johnny Chung Lee, "Head Tracking for Desktop VR Displays using the Wii Remote" (2007) - [Project Page](http://johnnylee.net/projects/wii/) - The foundational research for head-coupled perspective / "window into a world" illusion

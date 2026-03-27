@@ -59,9 +59,10 @@
 
 ## Backlog
 1. Integration mapping AI-generated pipelines (e.g., Diffusers) to the 3D scene for dynamic loading and generation.
-2. Potential implementation of native ComfyUI Custom Nodes integrating this viewer space logic directly into the UI workflow.
+2. Value clamping to prevent extreme camera positions when face detection is noisy.
+3. Upgrade from MediaPipe Face Detector (6 keypoints) to Face Mesh (468 landmarks) for sub-pixel eye tracking precision.
 
 ## References
-- [ComfyUI Technical Documentation](https://docs.comfy.org/custom-nodes/overview)
-- [ComfyUI Main Repository](https://github.com/comfyanonymous/ComfyUI)
-- [ComfyUI Frontend Repository](https://github.com/Comfy-Org/ComfyUI_frontend)
+- [icurtis1/off-axis-sneaker](https://github.com/icurtis1/off-axis-sneaker) - Web-based off-axis parallax viewer (React/TypeScript/Three.js)
+- [ethanproia/perspective-tracking](https://github.com/ethanproia/perspective-tracking) - Unity HDRP true off-axis frustum projection (Kinect V2)
+- Johnny Chung Lee, "Head Tracking for Desktop VR Displays using the Wii Remote" (2007) - [Project Page](http://johnnylee.net/projects/wii/)

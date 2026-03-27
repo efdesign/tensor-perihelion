@@ -33,7 +33,7 @@ const cfg = {
   sensX:        6,
   sensY:        4,
   sensZ:        3,
-  smoothing:    0.12,
+  smoothing:    0.2,
   baseDist:     5,
 
   monitorWidthCm:     55.5,
@@ -47,6 +47,14 @@ const cfg = {
   showFloor:    true,
   showMarker:   true,
   showFog:      true,
+  trackerMode:  "detector",
+  enableClamp:  true,
+  clampMinX:    -5,
+  clampMaxX:     5,
+  clampMinY:    -3,
+  clampMaxY:     6,
+  clampMinZ:     0.5,
+  clampMaxZ:    30,
   resetNeutral() { neutralX = lastRawX; neutralY = lastRawY; neutralZ = lastRawZ; },
   resetSceneTransform() { 
     cfg.sceneRotX = 0; cfg.sceneRotY = 0; cfg.sceneRotZ = 0; 
@@ -574,8 +582,17 @@ const fTracking = gui.addFolder("Tracking");
 addReset(fTracking.add(cfg, "offsetX", -0.5, 0.5, 0.01).name("Offset X"), 0);
 addReset(fTracking.add(cfg, "offsetY", -0.5, 0.5, 0.01).name("Offset Y"), 0);
 addReset(fTracking.add(cfg, "offsetZ", -0.5, 0.5, 0.01).name("Offset Z"), 0);
-addReset(fTracking.add(cfg, "smoothing", 0.02, 0.5, 0.01).name("Smoothing"), 0.12);
+addReset(fTracking.add(cfg, "smoothing", 0.02, 0.5, 0.01).name("Smoothing"), 0.2);
 fTracking.add(cfg, "resetNeutral").name("Reset Neutral");
+
+const fClamping = gui.addFolder("Value Clamping");
+fClamping.add(cfg, "enableClamp").name("Enable Clamping");
+addReset(fClamping.add(cfg, "clampMinX", -20, 0, 0.1).name("Min X"), -5);
+addReset(fClamping.add(cfg, "clampMaxX", 0, 20, 0.1).name("Max X"), 5);
+addReset(fClamping.add(cfg, "clampMinY", -10, 0, 0.1).name("Min Y"), -3);
+addReset(fClamping.add(cfg, "clampMaxY", 0, 20, 0.1).name("Max Y"), 6);
+addReset(fClamping.add(cfg, "clampMinZ", 0.1, 5, 0.1).name("Min Z"), 0.5);
+addReset(fClamping.add(cfg, "clampMaxZ", 5, 100, 0.5).name("Max Z"), 30);
 
 const fParallax = gui.addFolder("Parallax Settings");
 addReset(fParallax.add(cfg, "sensX", 0.5, 15, 0.5).name("Sens X"), 6);
@@ -611,6 +628,20 @@ updateProjMode(cfg.projMode);
 const fDebug = gui.addFolder("Debug");
 fDebug.add(cfg, "showPip").name("Show PiP").onChange(updatePipVisibility);
 fDebug.add(cfg, "showJson").name("Show JSON");
+fDebug.add(cfg, "trackerMode", ["detector", "mesh"]).name("Tracker").onChange(async (val) => {
+  try {
+    const res = await fetch("/api/tracker", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: val }),
+    });
+    const json = await res.json();
+    console.log("[Tracker] switched to:", json.mode);
+    pendingNeutralReset = true;
+  } catch (e) {
+    console.error("[Tracker] switch failed:", e);
+  }
+});
 
 // ---------------------------------------------------------------------------
 // Render loop
@@ -644,6 +675,12 @@ function animate() {
       camY += (targetY - camY) * cfg.smoothing;
       camZ += (targetZ - camZ) * cfg.smoothing;
 
+      if (cfg.enableClamp) {
+        camX = Math.max(cfg.clampMinX, Math.min(cfg.clampMaxX, camX));
+        camY = Math.max(cfg.clampMinY, Math.min(cfg.clampMaxY, camY));
+        camZ = Math.max(cfg.clampMinZ, Math.min(cfg.clampMaxZ, camZ));
+      }
+
       camera.position.set(camX, camY, camZ);
       lookTarget.set(0, cfg.cameraCenterY, 0);
       camera.lookAt(lookTarget);
@@ -656,6 +693,12 @@ function animate() {
       camX += (targetX - camX) * cfg.smoothing;
       camY += (targetY - camY) * cfg.smoothing;
       camZ += (targetZ - camZ) * cfg.smoothing;
+
+      if (cfg.enableClamp) {
+        camX = Math.max(cfg.clampMinX, Math.min(cfg.clampMaxX, camX));
+        camY = Math.max(cfg.clampMinY, Math.min(cfg.clampMaxY, camY));
+        camZ = Math.max(cfg.clampMinZ, Math.min(cfg.clampMaxZ, camZ));
+      }
 
       camera.position.set(camX, camY, camZ);
       camera.rotation.set(0, 0, 0); // Straight gaze down the Z-axis
