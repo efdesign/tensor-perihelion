@@ -32,17 +32,22 @@ options = vision.FaceDetectorOptions(
 )
 detector = vision.FaceDetector.create_from_options(options)
 
+from mediapipe.tasks.python.vision import FaceLandmarker, FaceLandmarkerOptions
+from mediapipe.tasks.python.core.base_options import BaseOptions as MPTBaseOptions
+
 # ---------------------------------------------------------------------------
-# MediaPipe Face Mesh (468 landmarks, Solutions API)
+# MediaPipe Face Mesh (468+ landmarks, Tasks API)
 # ---------------------------------------------------------------------------
-mp_face_mesh = mp.solutions.face_mesh
-face_mesh = mp_face_mesh.FaceMesh(
-    static_image_mode=False,
-    max_num_faces=1,
-    refine_landmarks=True,  # enables iris landmarks (468-477)
-    min_detection_confidence=0.4,
+mesh_model_path = os.path.join(os.path.dirname(__file__), "models", "face_landmarker.task")
+mesh_base_options = MPTBaseOptions(model_asset_path=mesh_model_path)
+mesh_options = FaceLandmarkerOptions(
+    base_options=mesh_base_options,
+    num_faces=1,
+    min_face_detection_confidence=0.4,
+    min_face_presence_confidence=0.4,
     min_tracking_confidence=0.4,
 )
+face_landmarker = FaceLandmarker.create_from_options(mesh_options)
 
 # Landmark indices for eye tracking
 LEFT_IRIS = [473, 474, 475, 476, 477]
@@ -114,12 +119,11 @@ def _capture_loop():
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
         if _tracker_mode == "mesh":
-            rgb.flags.writeable = False
-            mesh_results = face_mesh.process(rgb)
-            rgb.flags.writeable = True
+            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            mesh_results = face_landmarker.detect(mp_image)
 
-            if mesh_results.multi_face_landmarks:
-                landmarks = mesh_results.multi_face_landmarks[0].landmark
+            if mesh_results.face_landmarks:
+                landmarks = mesh_results.face_landmarks[0]
 
                 # Iris center (average of iris landmarks)
                 l_iris_x = sum(landmarks[i].x for i in LEFT_IRIS) / len(LEFT_IRIS)
