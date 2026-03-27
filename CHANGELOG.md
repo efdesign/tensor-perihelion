@@ -2,6 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.9.1] - Hotfix
+- **Raycaster Desync Fix**: Re-architected the `Raycaster` component during object interactions. It now forces a strict re-synchronization of spatial Matrix calculations before shooting rays (resolving off-axis tracking mismatches). It also implements an invisible O(1) `Box3` fallback intersection explicitly to allow users to reliably click and drag thin geometries, point clouds, or skeletal meshes.
+
 ## [1.9.0] - REQ-011 Dynamic Illumination Shadows
 ### Added
 - **Global Shadow Toggle**: Added a master `Enable Shadows` toggle dynamically wired to trigger seamless WebGL material recompilations and selectively drop or render shadow maps instantly.

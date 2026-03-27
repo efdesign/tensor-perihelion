@@ -759,10 +759,26 @@ canvas.addEventListener("mousedown", (e) => {
   mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
+  // Force latest matrix calculations since mousedown fires asynchronously to the render loop
+  camera.updateMatrixWorld();
+  worldGroup.updateMatrixWorld(true);
+
   raycaster.setFromCamera(mouse, camera);
 
-  const intersects = raycaster.intersectObject(currentLoadedScene, true);
+  let hit = false;
+  const intersects = raycaster.intersectObject(worldGroup, true);
   if (intersects.length > 0) {
+    hit = true;
+  } else {
+    // Fast fallback: if the ray simply intersects the object's overarching bounding box, count it as a hit
+    // This perfectly resolves issues clicking thin skeletal meshes, lines, or points.
+    const worldBox = new THREE.Box3().setFromObject(worldGroup);
+    if (raycaster.ray.intersectsBox(worldBox)) {
+      hit = true;
+    }
+  }
+
+  if (hit) {
     selectionBox.setFromObject(currentLoadedScene);
     selectionBox.visible = true;
     isDraggingModel = true;
