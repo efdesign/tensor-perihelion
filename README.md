@@ -14,7 +14,12 @@ Tensor Perihelion is a high-performance **3D Parallax Viewer** that transforms y
    pip install -r requirements.txt
    ```
 
-2. **Models Setup**
+2. **3D Models Assets**
+   3D models (.glb, .gltf, .obj) are **not** stored in the git repository to keep it lightweight. 
+   - Place your models in `assets/scenes/` (each model in its own subdirectory is recommended).
+   - The application will automatically detect these models and list them in the UI dropdown.
+
+3. **Models Setup (MediaPipe)**
    The application requires two MediaPipe models for face and eye tracking. Download them and place them in the `models/` directory:
    - [face_landmarker.task](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) (Primary tracking)
    - [blaze_face_short_range.tflite](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite) (Fallback detector)
