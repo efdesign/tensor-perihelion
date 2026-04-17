@@ -24,13 +24,19 @@ Tensor Perihelion is a high-performance **3D Parallax Viewer** that transforms y
    - [face_landmarker.task](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) (Primary tracking)
    - [blaze_face_short_range.tflite](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite) (Fallback detector)
 
-3. **Run the Server**
+## 🎮 Usage
+
+- **Select a Model**: Use the **Select Scene** dropdown in the "Scene" control panel to load a 3D model.
+- **Reset Tracking**: Press the **Reset Neutral** button in the "Tracking" panel while looking directly at the center of your screen to calibrate your neutral face position.
+- **Controls**: Use the **lil-gui** panel (top-right) to adjust lighting, scale, and physical monitor dimensions.
+
+4. **Run the Server**
    Double-click `start_server.bat` or run:
    ```powershell
    .\.venv\Scripts\python.exe -m uvicorn server:app --host 0.0.0.0 --port 12260
    ```
 
-3. **Open the App**
+5. **Open the App**
    Navigate to `http://localhost:12260` in any modern web browser.
 
 ## 🎯 Project Scope
