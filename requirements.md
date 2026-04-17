@@ -87,8 +87,12 @@
 3. Pin a static `1m` debug marker natively attached to the primary corner cell of the generic grid environment.
 4. Auto-calculate the universal `[Width x Height x Depth]` bounding scales explicitly in physical meters (accounting for Model Size scaling) perpetually floating above imported models. 
 
-## Backlog
-1. Integration mapping AI-generated pipelines (e.g., Diffusers) to the 3D scene for dynamic loading and generation.
+## REQ-013: Project Documentation (2026-04-17)
+**Branch**: REQ-013-readme
+
+1. Create a `README.md` in the root directory.
+2. Include project name, clear scope, and startup instructions.
+3. Add a placeholder image link pointing to `assets/preview.png` for GitHub presentation.
 
 ## References
 - [icurtis1/off-axis-sneaker](https://github.com/icurtis1/off-axis-sneaker) - Web-based off-axis parallax viewer (React/TypeScript/Three.js)
