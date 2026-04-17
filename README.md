@@ -14,7 +14,12 @@ Tensor Perihelion is a high-performance **3D Parallax Viewer** that transforms y
    pip install -r requirements.txt
    ```
 
-2. **Run the Server**
+2. **Models Setup**
+   The application requires two MediaPipe models for face and eye tracking. Download them and place them in the `models/` directory:
+   - [face_landmarker.task](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) (Primary tracking)
+   - [blaze_face_short_range.tflite](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite) (Fallback detector)
+
+3. **Run the Server**
    Double-click `start_server.bat` or run:
    ```powershell
    .\.venv\Scripts\python.exe -m uvicorn server:app --host 0.0.0.0 --port 12260

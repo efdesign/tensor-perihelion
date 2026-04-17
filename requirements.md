@@ -93,6 +93,7 @@
 1. Create a `README.md` in the root directory.
 2. Include project name, clear scope, and startup instructions.
 3. Add a placeholder image link pointing to `assets/preview.png` for GitHub presentation.
+4. Include specific download links and setup instructions for necessary MediaPipe models.
 
 ## References
 - [icurtis1/off-axis-sneaker](https://github.com/icurtis1/off-axis-sneaker) - Web-based off-axis parallax viewer (React/TypeScript/Three.js)
